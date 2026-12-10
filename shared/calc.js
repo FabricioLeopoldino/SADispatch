@@ -40,9 +40,16 @@ export function grandTotals(pallets) {
   );
 }
 
-export function compareWithOrders(pallets, orderLines) {
+// Compares what is packed now with what is still to send. An order line may carry
+// shippedBefore (units already sent: the larger of Shopify fulfilled and earlier SA Dispatch shipments).
+// With { partial: true } a shortfall is expected (balance to follow) and reads "partial", not "short".
+export function compareWithOrders(pallets, orderLines, { partial = false } = {}) {
   const ordered = new Map();
-  for (const l of orderLines) ordered.set(l.productName, (ordered.get(l.productName) ?? 0) + l.quantity);
+  const shipped = new Map();
+  for (const l of orderLines) {
+    ordered.set(l.productName, (ordered.get(l.productName) ?? 0) + l.quantity);
+    shipped.set(l.productName, (shipped.get(l.productName) ?? 0) + (l.shippedBefore ?? 0));
+  }
   const packed = new Map();
   for (const p of pallets) {
     for (const item of p.items ?? []) {
@@ -53,13 +60,15 @@ export function compareWithOrders(pallets, orderLines) {
   const names = [...ordered.keys(), ...[...packed.keys()].filter((n) => !ordered.has(n))];
   return names.map((productName) => {
     const o = ordered.get(productName) ?? 0;
+    const shippedBefore = Math.min(shipped.get(productName) ?? 0, o);
+    const toSend = o - shippedBefore;
     const k = packed.get(productName) ?? 0;
-    const diff = k - o;
+    const diff = k - toSend;
     let status = 'ok';
     if (!ordered.has(productName)) status = 'not_in_order';
     else if (diff > 0) status = 'over';
-    else if (diff < 0) status = 'short';
-    return { productName, ordered: o, packed: k, diff, status };
+    else if (diff < 0) status = partial ? 'partial' : 'short';
+    return { productName, ordered: o, shippedBefore, toSend, packed: k, remaining: Math.max(0, toSend - k), diff, status };
   });
 }
 
