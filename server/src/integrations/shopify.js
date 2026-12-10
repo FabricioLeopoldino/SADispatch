@@ -18,7 +18,7 @@ const ORDER_QUERY = `query FindOrder($q: String!) {
     nodes {
       name
       createdAt
-      lineItems(first: 100) { nodes { name quantity currentQuantity } }
+      lineItems(first: 100) { nodes { name quantity currentQuantity unfulfilledQuantity } }
     }
   }
 }`;
@@ -72,7 +72,13 @@ function toSnapshot(orderNumber, node) {
     shipTo: {},
     // currentQuantity reflects order edits (items removed or reduced after the order was placed).
     lines: node.lineItems.nodes
-      .map((l) => ({ productName: l.name, quantity: l.currentQuantity ?? l.quantity }))
+      .map((l) => {
+        const quantity = l.currentQuantity ?? l.quantity;
+        const line = { productName: l.name, quantity };
+        // Units Shopify already marks as fulfilled (shipped), e.g. the first half of a split order.
+        if (typeof l.unfulfilledQuantity === 'number') line.fulfilledQuantity = Math.max(0, quantity - l.unfulfilledQuantity);
+        return line;
+      })
       .filter((l) => l.quantity > 0),
     raw: node,
   };
