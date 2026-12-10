@@ -49,10 +49,10 @@ export function packingListRoutes({ db, shopify, clock }) {
     const now = clock.now();
     const id = await db.tx(async (t) => {
       const { rows } = await t.query(
-        `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by)
-         values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by, partial)
+         values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
         [body.customerName || orders[0].company || '', body.shipTo ?? orders[0].shipTo ?? {}, pos.poNumbers, pos.orderPos, body.freightCarrier ?? '',
-          body.shipDate ?? null, body.notes ?? '', req.user.id]);
+          body.shipDate ?? null, body.notes ?? '', req.user.id, body.partial ?? false]);
       for (const o of orders) await saveSnapshot(t, rows[0].id, o);
       await addEvent(t, rows[0].id, 'created', req.user.id, { at: now });
       return rows[0].id;
@@ -88,7 +88,7 @@ export function packingListRoutes({ db, shopify, clock }) {
       await requireStatus(t, req.params.id, ['assembling', 'rejected', 'checking', 'final_review']);
       await bumpVersion(t, req.params.id, body.version);
       const cols = { customerName: 'customer_name', shipTo: 'ship_to', poNumbers: 'po_numbers', orderPos: 'order_pos',
-        freightCarrier: 'freight_carrier', shipDate: 'ship_date', notes: 'notes' };
+        freightCarrier: 'freight_carrier', shipDate: 'ship_date', notes: 'notes', partial: 'partial' };
       for (const [k, col] of Object.entries(cols)) {
         if (body[k] !== undefined) await t.query(`update packing_lists set ${col} = $2 where id = $1`, [req.params.id, body[k]]);
       }
