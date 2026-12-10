@@ -13,7 +13,9 @@ export default function FinalReview({ pl, mutate }) {
   const missing = [!carrier.trim() && 'Freight carrier', !hasAddress(shipTo) && 'delivery address'].filter(Boolean);
   const done = pl.status === 'completed';
   const teamsSent = pl.events.filter((e) => e.type === 'teams_sent').at(-1);
-  const mismatches = pl.comparison.filter((c) => c.status !== 'ok').length;
+  const mismatches = pl.comparison.filter((c) => c.status !== 'ok' && c.status !== 'partial').length;
+  const toFollow = pl.comparison.reduce((s, c) => s + (c.status === 'partial' ? c.remaining : 0), 0);
+  const setPartial = (value) => mutate((cur) => api.patch(`/api/packing-lists/${pl.id}`, { version: cur.version, partial: value }), value ? 'Marked as partial shipment' : 'Marked as full shipment');
 
   const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, { version: cur.version, freightCarrier: carrier, shipTo }), 'Approved and signed');
   const toTeams = () => mutate(() => api.post(`/api/packing-lists/${pl.id}/teams`), 'Sent to Teams');
@@ -28,6 +30,13 @@ export default function FinalReview({ pl, mutate }) {
       </dl>
 
       <h2>Packed against the Shopify order</h2>
+      {!done && (
+        <label className="check-field">
+          <input type="checkbox" checked={Boolean(pl.partial)} onChange={(e) => setPartial(e.target.checked)} />
+          <span>Partial shipment — the rest of the order will be sent later</span>
+        </label>
+      )}
+      {pl.partial && toFollow > 0 && <p className="notice info">Partial shipment — {num(toFollow)} units to follow in a later shipment.</p>}
       {mismatches > 0 && <p className="notice warn">{mismatches} product{mismatches === 1 ? '' : 's'} do not match the order. Check before signing.</p>}
       <ComparisonTable rows={pl.comparison} />
 
