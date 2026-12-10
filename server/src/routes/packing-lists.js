@@ -51,7 +51,7 @@ export function packingListRoutes({ db, shopify, clock }) {
       const { rows } = await t.query(
         `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by)
          values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-        [body.customerName || orders[0].company, orders[0].shipTo, pos.poNumbers, pos.orderPos, body.freightCarrier ?? '',
+        [body.customerName || orders[0].company || '', body.shipTo ?? orders[0].shipTo ?? {}, pos.poNumbers, pos.orderPos, body.freightCarrier ?? '',
           body.shipDate ?? null, body.notes ?? '', req.user.id]);
       for (const o of orders) await saveSnapshot(t, rows[0].id, o);
       await addEvent(t, rows[0].id, 'created', req.user.id, { at: now });
