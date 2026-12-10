@@ -4,6 +4,7 @@ import { num, stamp, plural } from '../format.js';
 import ComparisonTable from '../components/ComparisonTable.jsx';
 import PalletTable from '../components/PalletTable.jsx';
 import SignatureLine from '../components/SignatureLine.jsx';
+import PdfButton from '../components/PdfButton.jsx';
 import AddressFields, { EMPTY_ADDRESS, hasAddress } from '../components/AddressFields.jsx';
 
 export default function FinalReview({ pl, mutate }) {
@@ -57,8 +58,8 @@ export default function FinalReview({ pl, mutate }) {
         </section>
       ) : (
         <div className="actions">
-          <a className="button primary" href={`/api/packing-lists/${pl.id}/pdf/pallets`} target="_blank" rel="noreferrer">Print pallet labels</a>
-          <a className="button primary" href={`/api/packing-lists/${pl.id}/pdf/general`} target="_blank" rel="noreferrer">Print packing list</a>
+          <PdfButton className="button primary" url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`Pallet labels ${pl.orderNumbers.join("-")}.pdf`}>Print pallet labels</PdfButton>
+          <PdfButton className="button primary" url={`/api/packing-lists/${pl.id}/pdf/general`} fileName={`Packing list ${pl.orderNumbers.join("-")}.pdf`}>Print packing list</PdfButton>
           <button className="button" onClick={toTeams}>{teamsSent ? 'Send to Teams again' : 'Send to Teams'}</button>
           {teamsSent && <p className="muted">Sent to Teams by {teamsSent.userName} · {stamp(teamsSent.at)}</p>}
         </div>
