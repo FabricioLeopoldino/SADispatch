@@ -97,3 +97,11 @@ test('sem nome do cliente o botão de criar fica desabilitado', async () => {
   await screen.findByText('#40031');
   expect(screen.getByRole('button', { name: 'Create packing list' })).toBeDisabled();
 });
+
+test('nome do cliente fica ao lado do número do pedido; frete e endereço são opcionais', async () => {
+  setup();
+  const order = screen.getByLabelText('Shopify order number');
+  const customer = screen.getByLabelText('Customer name');
+  expect(order.closest('.order-header')).toBe(customer.closest('.order-header'));
+  expect(screen.getByText(/Freight and delivery address can be filled in now or at final review/)).toBeInTheDocument();
+});
