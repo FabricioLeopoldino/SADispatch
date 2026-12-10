@@ -82,3 +82,19 @@ test('packing list mostra ORDER NO. antes do FROM e o PO na segunda linha', asyn
   expect(order).toBeLessThan(text.indexOf('FROM'));
   expect(text.indexOf('SHIP TO (CUSTOMER)')).toBeLessThan(text.indexOf('PO NUMBER'));
 });
+
+test('envio parcial aparece nos dois PDFs com o que falta', async () => {
+  const v = stylerunnerView();
+  v.partial = true;
+  v.comparison = v.comparison.map((c, i) => (i === 0 ? { ...c, status: 'partial', remaining: 1500 } : c));
+  const labels = (await read(await renderPalletsPdf(v))).pages[0].text.replace(/\s+/g, ' ');
+  expect(labels).toContain('PARTIAL SHIPMENT');
+  const general = (await read(await renderGeneralPdf(v))).text.replace(/\s+/g, ' ');
+  expect(general).toContain('PARTIAL SHIPMENT');
+  expect(general).toContain('1,500 units to follow');
+});
+
+test('envio completo não mostra aviso de parcial', async () => {
+  const general = (await read(await renderGeneralPdf(stylerunnerView()))).text;
+  expect(general).not.toContain('PARTIAL SHIPMENT');
+});
