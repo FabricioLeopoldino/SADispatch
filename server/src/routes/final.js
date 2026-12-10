@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireRole, requireUser } from '../auth/session.js';
 import { HttpError } from '../http.js';
 import { canTransition } from '../domain/workflow.js';
+import { shipToSchema } from '../domain/validation.js';
 import { bumpVersion, addEvent, loadPackingList, getStatus } from '../db/packing-lists.js';
 import { renderPalletsPdf } from '../pdf/pallets.js';
 import { renderGeneralPdf } from '../pdf/general.js';
@@ -19,13 +20,16 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
   }
 
   r.post('/:id/sign-final', requireRole('manager'), async (req, res) => {
-    const body = z.object({ version: z.number().int(), freightCarrier: z.string().trim().max(80).optional() }).parse(req.body);
+    const body = z.object({ version: z.number().int(), freightCarrier: z.string().trim().max(80).optional(), shipTo: shipToSchema.optional() }).parse(req.body);
     guard(await loadPackingList(db, req.params.id), 'sign_final', req.user);
     const now = clock.now();
     await db.tx(async (t) => {
       await bumpVersion(t, req.params.id, body.version);
       if (body.freightCarrier !== undefined) {
         await t.query('update packing_lists set freight_carrier = $2 where id = $1', [req.params.id, body.freightCarrier]);
+      }
+      if (body.shipTo !== undefined) {
+        await t.query('update packing_lists set ship_to = $2 where id = $1', [req.params.id, body.shipTo]);
       }
       await t.query("update packing_lists set status = 'completed', completed_at = $2 where id = $1", [req.params.id, now]);
       await addEvent(t, req.params.id, 'signed_final', req.user.id, { at: now });
