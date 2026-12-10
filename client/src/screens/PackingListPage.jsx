@@ -1,0 +1,37 @@
+import { useParams, Link } from 'react-router-dom';
+import { usePackingList } from '../usePackingList.js';
+import { STATUS_LABEL } from '../format.js';
+import FollowUp from './FollowUp.jsx';
+import Check from './Check.jsx';
+import FinalReview from './FinalReview.jsx';
+import HistoryDetail from './HistoryDetail.jsx';
+
+const can = (user, roles) => user.role === 'admin' || roles.includes(user.role);
+
+// Opens the right step for this packing list and this person.
+export default function PackingListPage({ user, archive = false }) {
+  const { id } = useParams();
+  const { pl, notice, mutate, reload } = usePackingList(id);
+  if (!pl) return <main className="page">{notice ? <p className="notice error">{notice}</p> : <p className="muted">Loading…</p>}</main>;
+
+  const props = { pl, mutate, reload, user };
+  let body;
+  if (archive || (pl.status === 'completed' && !can(user, ['manager']))) body = <HistoryDetail {...props} />;
+  else if (['assembling', 'rejected'].includes(pl.status) && can(user, ['assistant', 'manager'])) body = <FollowUp {...props} />;
+  else if (pl.status === 'checking' && can(user, ['checker', 'manager'])) body = <Check key={pl.checkRound} {...props} />;
+  else if (['final_review', 'completed'].includes(pl.status) && can(user, ['manager'])) body = <FinalReview {...props} />;
+  else body = <p className="empty"><strong>{STATUS_LABEL[pl.status]}</strong> <Link to="/">Back to menu</Link></p>;
+
+  return (
+    <main className="pl-page">
+      <header className="pl-head">
+        <div>
+          <h1>{pl.customerName}</h1>
+          <p className="muted">Orders {pl.orderNumbers.map((o) => `#${o}`).join(', ')} · {STATUS_LABEL[pl.status]}</p>
+        </div>
+      </header>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {body}
+    </main>
+  );
+}

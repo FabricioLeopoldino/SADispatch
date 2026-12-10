@@ -1,0 +1,74 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import NewPackingList from '../src/screens/NewPackingList.jsx';
+import { mockApi } from './mock-api.js';
+
+const order = (n, company, lines = [{ productName: 'Dawn Candle', quantity: 200 }]) => ({
+  orderNumber: n, company, shipTo: { address1: '35 Yarrunga Street', city: 'Prestons', province: 'NSW', zip: '2170' }, lines,
+});
+
+function setup(extra = {}) {
+  const calls = mockApi({
+    'GET /api/orders/:n': (_b, url) => {
+      const n = decodeURIComponent(url.split('/').pop()).replace('#', '');
+      if (n === '38020') return [200, order('38020', 'Stylerunner DC')];
+      if (n === '38021') return [200, order('38021', 'ODE TOLL DC')];
+      return [404, { error: 'order_not_found', orderNumber: n }];
+    },
+    'POST /api/packing-lists': (body) => [201, { id: 'pl1', ...body }],
+    ...extra,
+  });
+  render(<MemoryRouter initialEntries={['/new']}><Routes>
+    <Route path="/new" element={<NewPackingList />} />
+    <Route path="/packing-lists/:id" element={<p>Opened packing list</p>} />
+  </Routes></MemoryRouter>);
+  return calls;
+}
+
+async function addOrder(n) {
+  await userEvent.type(screen.getByLabelText('Shopify order number'), n);
+  await userEvent.click(screen.getByRole('button', { name: 'Add order' }));
+}
+
+test('adicionar 38020 e 38021 preenche o cliente e Edit permite trocar', async () => {
+  setup();
+  await addOrder('38020');
+  await addOrder('#38021');
+  expect(await screen.findByText('#38021')).toBeInTheDocument();
+  expect(screen.getByLabelText('Customer name')).toHaveValue('Stylerunner DC');
+  await userEvent.clear(screen.getByLabelText('Customer name'));
+  await userEvent.type(screen.getByLabelText('Customer name'), 'Stylerunner');
+  expect(screen.getByLabelText('Customer name')).toHaveValue('Stylerunner');
+});
+
+test('pedido não encontrado mostra a mensagem', async () => {
+  setup();
+  await addOrder('99999');
+  expect(await screen.findByText('Order #99999 not found in Shopify')).toBeInTheDocument();
+});
+
+test('cria com PO por pedido e abre o packing list', async () => {
+  const calls = setup();
+  await addOrder('38020');
+  await screen.findByText('#38020');
+  await userEvent.type(screen.getByLabelText('PO for order #38020'), '2275708');
+  await userEvent.type(screen.getByLabelText('Freight carrier'), 'TFM EXPRESS');
+  await userEvent.click(screen.getByRole('button', { name: 'Create packing list' }));
+  expect(await screen.findByText('Opened packing list')).toBeInTheDocument();
+  const post = calls.find((c) => c.method === 'POST');
+  expect(post.body).toMatchObject({ orderNumbers: ['38020'], orderPos: { 38020: '2275708' }, customerName: 'Stylerunner DC', freightCarrier: 'TFM EXPRESS' });
+});
+
+test('botão criar fica desabilitado sem pedidos', () => {
+  setup();
+  expect(screen.getByRole('button', { name: 'Create packing list' })).toBeDisabled();
+});
+
+test('ver pedido abre a janela com as linhas', async () => {
+  setup();
+  await addOrder('38020');
+  await userEvent.click(await screen.findByRole('button', { name: 'View order #38020' }));
+  expect(await screen.findByRole('dialog')).toHaveTextContent('Dawn Candle');
+  expect(screen.getByRole('dialog')).toHaveTextContent('200');
+});

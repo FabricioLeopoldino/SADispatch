@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { api } from '../api.js';
+import { num, stamp, plural } from '../format.js';
+import ComparisonTable from '../components/ComparisonTable.jsx';
+import PalletTable from '../components/PalletTable.jsx';
+import SignatureLine from '../components/SignatureLine.jsx';
+
+export default function FinalReview({ pl, mutate }) {
+  const [carrier, setCarrier] = useState(pl.freightCarrier ?? '');
+  const done = pl.status === 'completed';
+  const teamsSent = pl.events.filter((e) => e.type === 'teams_sent').at(-1);
+  const mismatches = pl.comparison.filter((c) => c.status !== 'ok').length;
+
+  const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, { version: cur.version, freightCarrier: carrier }), 'Approved and signed');
+  const toTeams = () => mutate(() => api.post(`/api/packing-lists/${pl.id}/teams`), 'Sent to Teams');
+
+  return (
+    <div className="page">
+      <dl className="facts">
+        <div><dt>Customer</dt><dd>{pl.customerName}</dd></div>
+        <div><dt>Orders</dt><dd>{pl.orderNumbers.map((o) => `#${o}`).join(', ')}</dd></div>
+        <div><dt>PO</dt><dd>{pl.poNumbers.join(', ') || '—'}</dd></div>
+        <div><dt>Total</dt><dd>{plural(pl.pallets.length, 'pallet')} · {plural(pl.totals.cartons, 'carton')} · {plural(pl.totals.units, 'unit')}</dd></div>
+      </dl>
+
+      <h2>Packed against the Shopify order</h2>
+      {mismatches > 0 && <p className="notice warn">{mismatches} product{mismatches === 1 ? '' : 's'} do not match the order. Check before signing.</p>}
+      <ComparisonTable rows={pl.comparison} />
+
+      <h2>Pallets</h2>
+      {pl.pallets.map((p) => (
+        <div key={p.id} className="review-pallet">
+          <h3>Pallet {p.position} of {pl.pallets.length}</h3>
+          <PalletTable pallet={p} compact />
+        </div>
+      ))}
+
+      <h2>Sign-off</h2>
+      <SignatureLine label="Packed by" signature={pl.signatures.assembly} />
+      <SignatureLine label="Checked by" signature={pl.signatures.check} />
+      <SignatureLine label="Approved by" signature={pl.signatures.final} />
+
+      {!done ? (
+        <div className="actions">
+          <label className="field grow"><span>Freight carrier</span><input value={carrier} onChange={(e) => setCarrier(e.target.value)} /></label>
+          <button className="button primary big" onClick={sign}>Approve and sign</button>
+        </div>
+      ) : (
+        <div className="actions">
+          <a className="button primary" href={`/api/packing-lists/${pl.id}/pdf/pallets`} target="_blank" rel="noreferrer">Print pallet labels</a>
+          <a className="button primary" href={`/api/packing-lists/${pl.id}/pdf/general`} target="_blank" rel="noreferrer">Print packing list</a>
+          <button className="button" onClick={toTeams}>{teamsSent ? 'Send to Teams again' : 'Send to Teams'}</button>
+          {teamsSent && <p className="muted">Sent to Teams by {teamsSent.userName} · {stamp(teamsSent.at)}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
