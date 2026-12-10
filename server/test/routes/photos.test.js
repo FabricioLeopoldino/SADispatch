@@ -13,7 +13,8 @@ test('foto sobe para o storage e aparece no pallet', async () => {
   const after = await t.get(pl.id);
   expect(after.pallets[0].photos).toHaveLength(1);
   const key = after.pallets[0].photos[0].storageKey;
-  expect(key).toMatch(/^PackingLists\/2026-12-10 Stylerunner 38020-38021-38024\/photos\/pallet-1-[0-9a-f]{8}\.jpg$/);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date());
+  expect(key).toMatch(new RegExp(`^PackingLists/${today} Stylerunner 38020-38021-38024/photos/pallet-1-[0-9a-f]{8}\\.jpg$`));
   expect(await t.storage.get(key)).toEqual(jpeg('x'));
 });
 
