@@ -1,3 +1,4 @@
+import PdfButton from '../components/PdfButton.jsx';
 import { api } from '../api.js';
 import { num, stamp, day, plural } from '../format.js';
 import PalletTable from '../components/PalletTable.jsx';
@@ -69,8 +70,8 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
         <>
           {pl.status === 'completed' && (
             <div className="actions">
-              <a className="button" href={`/api/packing-lists/${pl.id}/pdf/pallets`} target="_blank" rel="noreferrer">Pallet labels (PDF)</a>
-              <a className="button" href={`/api/packing-lists/${pl.id}/pdf/general`} target="_blank" rel="noreferrer">Packing list (PDF)</a>
+              <PdfButton url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`Pallet labels ${pl.orderNumbers.join("-")}.pdf`}>Pallet labels (PDF)</PdfButton>
+              <PdfButton url={`/api/packing-lists/${pl.id}/pdf/general`} fileName={`Packing list ${pl.orderNumbers.join("-")}.pdf`}>Packing list (PDF)</PdfButton>
             </div>
           )}
           {pl.pallets.map((p) => (
