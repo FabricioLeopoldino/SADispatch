@@ -182,3 +182,14 @@ export function palletRows(doc, y, pallet, { size = 10 } = {}) {
   doc.moveTo(doc.page.margins.left, top).lineTo(doc.page.margins.left + TABLE_WIDTH, top).lineWidth(1.2).strokeColor(MOSS).stroke();
   return y;
 }
+
+// Banner shown on partial shipments: the order is not complete, more will follow.
+export function partialBanner(doc, { x, y, width, text }) {
+  doc.roundedRect(x, y, width, 24, 6).fill('#F6E7C8');
+  doc.font('Helvetica-Bold').fontSize(10).fillColor('#6B4A12').text(text, x, y + 7, { width, align: 'center', characterSpacing: 0.5 });
+  return y + 32;
+}
+
+export function unitsToFollow(pl) {
+  return (pl.comparison ?? []).reduce((s, c) => s + (c.status === 'partial' ? c.remaining ?? 0 : 0), 0);
+}
