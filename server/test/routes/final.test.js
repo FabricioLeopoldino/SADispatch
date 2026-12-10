@@ -73,3 +73,11 @@ test('reopen sem motivo → 400', async () => {
   await sign(t);
   expect((await t.manager.post(`/api/packing-lists/${t.pl.id}/reopen`).send({})).status).toBe(400);
 });
+
+test('sign-final grava o endereço de entrega atualizado pelo manager', async () => {
+  const t = await makeFinalReview();
+  const shipTo = { company: 'ODE TOLL DC', address1: '1 Dock Road', city: 'Truganina', province: 'VIC', zip: '3029' };
+  const res = await sign(t, t.manager, { freightCarrier: 'TFM', shipTo });
+  expect(res.status).toBe(200);
+  expect(res.body.shipTo).toMatchObject(shipTo);
+});
