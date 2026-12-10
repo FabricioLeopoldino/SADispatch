@@ -67,3 +67,18 @@ test('nome de produto longo aumenta a altura da linha em vez de sobrepor o total
   expect(long).toBeGreaterThan(short);
   doc.end();
 });
+
+test('etiqueta do pallet mostra ORDER NUMBER antes do PO NUMBER', async () => {
+  const { pages } = await read(await renderPalletsPdf(stylerunnerView()));
+  const p1 = pages[0].text.replace(/\s+/g, ' ');
+  expect(p1.indexOf('ORDER NUMBER')).toBeGreaterThan(-1);
+  expect(p1.indexOf('ORDER NUMBER')).toBeLessThan(p1.indexOf('PO NUMBER'));
+});
+
+test('packing list mostra ORDER NO. antes do FROM e o PO na segunda linha', async () => {
+  const text = (await read(await renderGeneralPdf(stylerunnerView()))).text.replace(/\s+/g, ' ');
+  const order = text.indexOf('ORDER NO.');
+  expect(order).toBeGreaterThan(-1);
+  expect(order).toBeLessThan(text.indexOf('FROM'));
+  expect(text.indexOf('SHIP TO (CUSTOMER)')).toBeLessThan(text.indexOf('PO NUMBER'));
+});
