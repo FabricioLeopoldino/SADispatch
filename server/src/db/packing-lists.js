@@ -1,0 +1,151 @@
+import { HttpError } from '../http.js';
+import { itemLines, palletTotals, grandTotals, compareWithOrders } from '../domain/calc.js';
+
+// Bumps the optimistic-lock version; throws 409 stale / 404.
+export async function bumpVersion(q, id, version) {
+  const { rows } = await q.query(
+    'update packing_lists set version = version + 1 where id = $1 and version = $2 returning version', [id, version]);
+  if (rows[0]) return rows[0].version;
+  const cur = await q.query('select version from packing_lists where id = $1', [id]);
+  if (!cur.rows[0]) throw new HttpError(404, 'not_found');
+  throw new HttpError(409, 'stale', { currentVersion: cur.rows[0].version });
+}
+
+export async function getStatus(q, id) {
+  const { rows } = await q.query('select status, purged_at from packing_lists where id = $1', [id]);
+  if (!rows[0]) throw new HttpError(404, 'not_found');
+  return rows[0].status;
+}
+
+export async function requireStatus(q, id, allowed) {
+  const status = await getStatus(q, id);
+  if (!allowed.includes(status)) throw new HttpError(409, 'wrong_status', { status });
+  return status;
+}
+
+export const addEvent = (q, packingListId, type, userId, data = {}) =>
+  q.query('insert into events (packing_list_id, type, user_id, data, created_at) values ($1, $2, $3, $4, $5)',
+    [packingListId, type, userId, data, data.at ?? new Date()]);
+
+export async function saveSnapshot(q, packingListId, order) {
+  const { rows } = await q.query(
+    'insert into order_snapshots (packing_list_id, order_number, raw) values ($1, $2, $3) returning id',
+    [packingListId, order.orderNumber, { ...order.raw, company: order.company, shipTo: order.shipTo }]);
+  for (const l of order.lines) {
+    await q.query('insert into order_lines (snapshot_id, product_name, quantity) values ($1, $2, $3)',
+      [rows[0].id, l.productName, l.quantity]);
+  }
+}
+
+const iso = (d) => (d ? new Date(d).toISOString() : null);
+const dateOnly = (d) => {
+  if (!d) return null;
+  if (typeof d === 'string') return d.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export async function loadPackingList(q, id) {
+  const { rows } = await q.query('select * from packing_lists where id = $1', [id]);
+  const pl = rows[0];
+  if (!pl) throw new HttpError(404, 'not_found');
+
+  const snaps = (await q.query('select * from order_snapshots where packing_list_id = $1 order by created_at, order_number', [id])).rows;
+  const lines = (await q.query(
+    `select l.* from order_lines l join order_snapshots s on s.id = l.snapshot_id
+      where s.packing_list_id = $1 order by l.created_at, l.id`, [id])).rows;
+  const orders = snaps.map((s) => ({
+    orderNumber: s.order_number,
+    company: s.raw?.company ?? '',
+    fetchedAt: iso(s.fetched_at),
+    lines: lines.filter((l) => l.snapshot_id === s.id).map((l) => ({ productName: l.product_name, quantity: l.quantity })),
+  }));
+
+  const palletRows = (await q.query('select * from pallets where packing_list_id = $1 order by position', [id])).rows;
+  const itemRows = (await q.query(
+    `select i.* from pallet_items i join pallets p on p.id = i.pallet_id where p.packing_list_id = $1 order by i.position`, [id])).rows;
+  const partialRows = (await q.query(
+    `select c.* from partial_cartons c join pallet_items i on i.id = c.pallet_item_id
+       join pallets p on p.id = i.pallet_id where p.packing_list_id = $1 order by c.position`, [id])).rows;
+  const photoRows = (await q.query(
+    `select f.* from photos f join pallets p on p.id = f.pallet_id where p.packing_list_id = $1 order by f.created_at`, [id])).rows;
+
+  const pallets = palletRows.map((p) => {
+    const items = itemRows.filter((i) => i.pallet_id === p.id).map((i) => {
+      const item = {
+        id: i.id, productName: i.product_name, displayName: i.display_name, fullCartons: i.full_cartons,
+        unitsPerCarton: i.units_per_carton, partials: partialRows.filter((c) => c.pallet_item_id === i.id).map((c) => c.units),
+      };
+      return { ...item, lines: itemLines(item) };
+    });
+    const pallet = { id: p.id, position: p.position, items };
+    return {
+      ...pallet,
+      photos: photoRows.filter((f) => f.pallet_id === p.id).map((f) => ({
+        id: f.id, webUrl: f.web_url, storageKey: f.storage_key, sha256: f.sha256, bytes: f.bytes, contentType: f.content_type,
+      })),
+      totals: palletTotals(pallet),
+    };
+  });
+
+  const events = (await q.query(
+    `select e.*, u.name as user_name from events e left join users u on u.id = e.user_id
+      where e.packing_list_id = $1 order by e.seq`, [id])).rows.map((e) => ({
+    type: e.type, userId: e.user_id, userName: e.user_name, data: e.data, at: iso(e.created_at),
+  }));
+  const lastOf = (type) => {
+    const e = events.filter((x) => x.type === type).at(-1);
+    return e ? { userId: e.userId, name: e.userName, at: e.at } : null;
+  };
+  // A signature is only valid if it happened after the latest reopen.
+  const reopenAt = events.filter((e) => e.type === 'reopened').at(-1)?.at;
+  const valid = (s) => (s && (!reopenAt || s.at > reopenAt) ? s : null);
+
+  const checkRows = (await q.query('select * from line_checks where packing_list_id = $1', [id])).rows;
+  const round = events.filter((e) => e.type === 'submitted_for_check').length;
+
+  return {
+    id: pl.id,
+    status: pl.status,
+    customerName: pl.customer_name,
+    shipTo: pl.ship_to ?? {},
+    poNumbers: pl.po_numbers ?? [],
+    orderPos: pl.order_pos ?? {},
+    orderNumbers: orders.map((o) => o.orderNumber),
+    freightCarrier: pl.freight_carrier ?? '',
+    shipDate: dateOnly(pl.ship_date),
+    notes: pl.notes ?? '',
+    version: pl.version,
+    storageFolder: pl.storage_folder,
+    documents: pl.documents ?? {},
+    completedAt: iso(pl.completed_at),
+    createdAt: iso(pl.created_at),
+    exportedAt: iso(pl.exported_at),
+    purgedAt: iso(pl.purged_at),
+    orders,
+    pallets,
+    totals: grandTotals(pallets),
+    comparison: compareWithOrders(pallets, orders.flatMap((o) => o.lines)),
+    checkRound: round,
+    checks: checkRows.filter((c) => c.round === round).map((c) => ({
+      palletItemId: c.pallet_item_id, status: c.status, comment: c.comment, checkedBy: c.checked_by,
+    })),
+    events,
+    signatures: {
+      assembly: valid(lastOf('signed_assembly')),
+      check: valid(lastOf('signed_check')),
+      final: valid(lastOf('signed_final')),
+    },
+  };
+}
+
+// Normalises {'#38020': 'PO'} to {'38020': 'PO'} and merges the POs into poNumbers.
+export function mergePos(orderPos = {}, poNumbers = [], normalize) {
+  const map = {};
+  for (const [k, v] of Object.entries(orderPos)) if (v) map[normalize(k)] = v;
+  return { orderPos: map, poNumbers: [...new Set([...poNumbers, ...Object.values(map)])] };
+}
+
+export async function getSetting(q, key, fallback) {
+  const { rows } = await q.query('select value from settings where key = $1', [key]);
+  return rows[0] ? rows[0].value : fallback;
+}

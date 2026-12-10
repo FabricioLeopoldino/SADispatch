@@ -1,0 +1,129 @@
+import { Router } from 'express';
+import { requireRole, requireUser } from '../auth/session.js';
+import { HttpError } from '../http.js';
+import { createPackingListSchema, patchPackingListSchema, versionSchema } from '../domain/validation.js';
+import { normalizeOrderNumber, InvalidOrderNumber, ShopifyAuthError } from '../integrations/shopify.js';
+import { bumpVersion, requireStatus, addEvent, saveSnapshot, loadPackingList, mergePos } from '../db/packing-lists.js';
+import { STATUSES } from '../domain/workflow.js';
+
+function safeMergePos(orderPos, poNumbers) {
+  try {
+    return mergePos(orderPos, poNumbers, normalizeOrderNumber);
+  } catch (err) {
+    if (err instanceof InvalidOrderNumber) throw new HttpError(422, 'invalid_order_number', { message: err.message });
+    throw err;
+  }
+}
+
+export function packingListRoutes({ db, shopify, clock }) {
+  const r = Router();
+
+  async function fetchOrders(numbers) {
+    if (!shopify) throw new HttpError(503, 'shopify_not_configured');
+    let unique;
+    try {
+      unique = [...new Set(numbers.map(normalizeOrderNumber))];
+    } catch (err) {
+      if (err instanceof InvalidOrderNumber) throw new HttpError(422, 'invalid_order_number', { message: err.message });
+      throw err;
+    }
+    const out = [];
+    for (const n of unique) {
+      let order;
+      try {
+        order = await shopify.getOrder(n);
+      } catch (err) {
+        if (err instanceof ShopifyAuthError) throw new HttpError(502, 'shopify_auth');
+        throw new HttpError(502, 'shopify_unavailable', { message: err.message });
+      }
+      if (!order) throw new HttpError(422, 'order_not_found', { orderNumber: n });
+      out.push(order);
+    }
+    return out;
+  }
+
+  r.post('/', requireRole('manager'), async (req, res) => {
+    const body = createPackingListSchema.parse(req.body);
+    const orders = await fetchOrders(body.orderNumbers);
+    const pos = safeMergePos(body.orderPos, body.poNumbers);
+    const now = clock.now();
+    const id = await db.tx(async (t) => {
+      const { rows } = await t.query(
+        `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by)
+         values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        [body.customerName || orders[0].company, orders[0].shipTo, pos.poNumbers, pos.orderPos, body.freightCarrier ?? '',
+          body.shipDate ?? null, body.notes ?? '', req.user.id]);
+      for (const o of orders) await saveSnapshot(t, rows[0].id, o);
+      await addEvent(t, rows[0].id, 'created', req.user.id, { at: now });
+      return rows[0].id;
+    });
+    res.status(201).json(await loadPackingList(db, id));
+  });
+
+  r.get('/', requireUser, async (req, res) => {
+    const status = req.query.status;
+    if (status && !STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
+    const { rows } = await db.query(
+      `select p.id, p.status, p.customer_name, p.po_numbers, p.created_at, p.version,
+              coalesce((select array_agg(order_number order by created_at, order_number) from order_snapshots s where s.packing_list_id = p.id), '{}') as order_numbers,
+              (select count(*)::int from pallets x where x.packing_list_id = p.id) as pallet_count
+         from packing_lists p
+        where ($1::text is null or p.status = $1)
+        order by p.created_at desc limit 200`, [status ?? null]);
+    res.json(rows.map((p) => ({
+      id: p.id, status: p.status, customerName: p.customer_name, poNumbers: p.po_numbers,
+      orderNumbers: p.order_numbers, palletCount: p.pallet_count, version: p.version, createdAt: p.created_at,
+    })));
+  });
+
+  r.get('/:id', requireUser, async (req, res) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new HttpError(404, 'not_found');
+    res.json(await loadPackingList(db, req.params.id));
+  });
+
+  r.patch('/:id', requireRole('manager'), async (req, res) => {
+    const body = patchPackingListSchema.parse(req.body);
+    if (body.orderPos !== undefined) Object.assign(body, safeMergePos(body.orderPos, body.poNumbers ?? []));
+    await db.tx(async (t) => {
+      await requireStatus(t, req.params.id, ['assembling', 'rejected', 'checking', 'final_review']);
+      await bumpVersion(t, req.params.id, body.version);
+      const cols = { customerName: 'customer_name', shipTo: 'ship_to', poNumbers: 'po_numbers', orderPos: 'order_pos',
+        freightCarrier: 'freight_carrier', shipDate: 'ship_date', notes: 'notes' };
+      for (const [k, col] of Object.entries(cols)) {
+        if (body[k] !== undefined) await t.query(`update packing_lists set ${col} = $2 where id = $1`, [req.params.id, body[k]]);
+      }
+      await addEvent(t, req.params.id, 'header_updated', req.user.id, { at: clock.now(), fields: Object.keys(body).filter((k) => k !== 'version') });
+    });
+    res.json(await loadPackingList(db, req.params.id));
+  });
+
+  r.post('/:id/orders', requireRole('manager'), async (req, res) => {
+    const { version } = versionSchema.parse(req.body);
+    const [order] = await fetchOrders([String(req.body.orderNumber ?? '')]);
+    await db.tx(async (t) => {
+      await requireStatus(t, req.params.id, ['assembling']);
+      await bumpVersion(t, req.params.id, version);
+      await saveSnapshot(t, req.params.id, order);
+      await addEvent(t, req.params.id, 'order_added', req.user.id, { at: clock.now(), orderNumber: order.orderNumber });
+    });
+    res.json(await loadPackingList(db, req.params.id));
+  });
+
+  r.delete('/:id/orders/:orderNumber', requireRole('manager'), async (req, res) => {
+    const version = Number(req.query.version);
+    if (!Number.isInteger(version)) throw new HttpError(400, 'invalid_input');
+    await db.tx(async (t) => {
+      await requireStatus(t, req.params.id, ['assembling']);
+      await bumpVersion(t, req.params.id, version);
+      const del = await t.query('delete from order_snapshots where packing_list_id = $1 and order_number = $2 returning id',
+        [req.params.id, req.params.orderNumber]);
+      if (!del.rows[0]) throw new HttpError(404, 'order_not_in_packing_list');
+      const left = await t.query('select count(*)::int as n from order_snapshots where packing_list_id = $1', [req.params.id]);
+      if (left.rows[0].n === 0) throw new HttpError(422, 'last_order');
+      await addEvent(t, req.params.id, 'order_removed', req.user.id, { at: clock.now(), orderNumber: req.params.orderNumber });
+    });
+    res.json(await loadPackingList(db, req.params.id));
+  });
+
+  return r;
+}
