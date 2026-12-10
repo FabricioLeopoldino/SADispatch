@@ -4,7 +4,7 @@ import { requireRole, requireUser } from '../auth/session.js';
 import { HttpError } from '../http.js';
 import { canTransition } from '../domain/workflow.js';
 import { shipToSchema } from '../domain/validation.js';
-import { bumpVersion, addEvent, loadPackingList, getStatus } from '../db/packing-lists.js';
+import { bumpVersion, addEvent, loadPackingList, getStatus, recordShipments } from '../db/packing-lists.js';
 import { renderPalletsPdf } from '../pdf/pallets.js';
 import { renderGeneralPdf } from '../pdf/general.js';
 import { buildTeamsCard } from '../integrations/teams.js';
@@ -33,6 +33,7 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
       }
       await t.query("update packing_lists set status = 'completed', completed_at = $2 where id = $1", [req.params.id, now]);
       await addEvent(t, req.params.id, 'signed_final', req.user.id, { at: now });
+      await recordShipments(t, await loadPackingList(t, req.params.id));
     });
     const pl = await loadPackingList(db, req.params.id);
     if (storage) {
