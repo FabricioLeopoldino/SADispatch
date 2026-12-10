@@ -46,6 +46,8 @@ a { color: var(--moss); }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1rem 0; }
 .grid-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .75rem; }
 @media (max-width: 700px) { .grid-3 { grid-template-columns: 1fr 1fr; } .grid-3 > :first-child { grid-column: 1 / -1; } }
+.address-fields { border: 1px solid var(--line, #d9dfd6); border-radius: 10px; padding: .75rem 1rem 1rem; margin: 0 0 1rem; display: grid; gap: .75rem; }
+.address-fields legend { padding: 0 .4rem; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: 1.5rem 0; }
 .actions.sticky { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: .75rem 0; margin-bottom: 0; }
 .actions.sticky .muted { margin-right: auto; }
