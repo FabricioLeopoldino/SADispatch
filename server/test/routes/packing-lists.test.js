@@ -108,3 +108,12 @@ test('PO por pedido: orderPos salvo e poNumbers inclui os valores', async () => 
   expect(res.body.orderPos).toEqual({ 38020: '2275708', 38021: '2276085' });
   expect(res.body.poNumbers).toEqual(['2275708', '2276085']);
 });
+
+test('endereço digitado pelo manager é salvo no packing list', async () => {
+  const t = await makeTestApp({ shopify: createFakeShopify(sr.orders) });
+  const manager = await t.as('manager');
+  const shipTo = { company: 'STYLERUNNER DC', address1: '35 Yarrunga Street', city: 'Prestons', province: 'NSW', zip: '2170' };
+  const res = await create(manager, { customerName: 'Stylerunner', shipTo });
+  expect(res.status).toBe(201);
+  expect(res.body.shipTo).toMatchObject(shipTo);
+});
