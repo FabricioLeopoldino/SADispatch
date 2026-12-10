@@ -19,8 +19,6 @@ test('getOrder mapeia a resposta do #38024', async () => {
   const shopify = createShopify({ shop: 'scentaustralia.myshopify.com', token: 't', fetch });
   const o = await shopify.getOrder('#38024');
   expect(o.orderNumber).toBe('38024');
-  expect(o.company).toBe('STYLERUNNER DC');
-  expect(o.shipTo).toMatchObject({ address1: '35 Yarrunga Street', city: 'Prestons', province: 'NSW', zip: '2170' });
   expect(o.lines).toHaveLength(4);
   expect(o.lines[0]).toEqual({ productName: 'Stylerunner Bespoke Reed Diffuser (200ml)', quantity: 1000 });
   const [url, init] = fetch.mock.calls[0];
@@ -80,4 +78,17 @@ test('client credentials com erro vira ShopifyAuthError', async () => {
   const fetch = vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'shop_not_permitted' }), text: async () => 'shop_not_permitted' });
   const shopify = createShopify({ shop: 's.myshopify.com', clientId: 'c', clientSecret: 'x', fetch });
   await expect(shopify.getOrder('38024')).rejects.toBeInstanceOf(ShopifyAuthError);
+});
+
+test('consulta pede só produtos — nenhum dado protegido do cliente', async () => {
+  const fetch = fetchReturning(200, recorded);
+  const shopify = createShopify({ shop: 's', token: 't', fetch });
+  const o = await shopify.getOrder('38024');
+  const query = JSON.parse(fetch.mock.calls[0][1].body).query;
+  for (const field of ['shippingAddress', 'billingAddress', 'customer', 'email', 'phone']) {
+    expect(query).not.toContain(field);
+  }
+  expect(o.company).toBe('');
+  expect(o.shipTo).toEqual({});
+  expect(o.lines).toHaveLength(4);
 });
