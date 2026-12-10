@@ -1,4 +1,4 @@
-import { renderToBuffer, drawBrand, drawFooter, headerRow, palletRows, palletRefs, infoBox, num, MOSS, SAGE, TINT, TABLE_WIDTH } from './layout.js';
+import { renderToBuffer, drawBrand, drawFooter, headerRow, palletRows, palletRefs, infoBox, partialBanner, num, MOSS, SAGE, TINT, TABLE_WIDTH } from './layout.js';
 
 // One A4 page per pallet, to stick on the pallet. No names of who packed or checked.
 export function renderPalletsPdf(pl) {
@@ -13,6 +13,7 @@ export function renderPalletsPdf(pl) {
 
       doc.fillColor(MOSS).font('Helvetica-Bold').fontSize(54).text(`PALLET ${pallet.position} OF ${total}`, left, y + 8, { width: TABLE_WIDTH, align: 'center' });
       y += 86;
+      if (pl.partial) y = partialBanner(doc, { x: left, y, width: TABLE_WIDTH, text: 'PARTIAL SHIPMENT — BALANCE TO FOLLOW' });
 
       // Order number first and largest: it is what the warehouse and the carrier look for.
       const wide = (TABLE_WIDTH - 20) * 0.44;
