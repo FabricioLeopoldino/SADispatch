@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, describeError } from '../api.js';
 import OrderModal from '../components/OrderModal.jsx';
+import AddressFields, { EMPTY_ADDRESS } from '../components/AddressFields.jsx';
 
 export default function NewPackingList() {
   const navigate = useNavigate();
@@ -12,8 +13,7 @@ export default function NewPackingList() {
   const [freightCarrier, setFreightCarrier] = useState('');
   const [shipDate, setShipDate] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()));
   const [notes, setNotes] = useState('');
-  const [shipTo, setShipTo] = useState({ company: '', address1: '', address2: '', city: '', province: '', zip: '' });
-  const setAddr = (key) => (e) => setShipTo({ ...shipTo, [key]: e.target.value });
+  const [shipTo, setShipTo] = useState(EMPTY_ADDRESS);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -55,13 +55,19 @@ export default function NewPackingList() {
   return (
     <main className="page narrow">
       <h1>New packing list</h1>
-      <form className="row-form" onSubmit={addOrder}>
-        <label className="field grow">
-          <span>Shopify order number</span>
-          <input inputMode="numeric" value={orderInput} onChange={(e) => setOrderInput(e.target.value)} placeholder="38024" />
+      <div className="order-header">
+        <form className="row-form" onSubmit={addOrder}>
+          <label className="field grow">
+            <span>Shopify order number</span>
+            <input inputMode="numeric" value={orderInput} onChange={(e) => setOrderInput(e.target.value)} placeholder="38024" />
+          </label>
+          <button className="button" type="submit" disabled={busy || !orderInput.trim()}>Add order</button>
+        </form>
+        <label className="field">
+          <span>Customer name</span>
+          <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required aria-required="true" />
         </label>
-        <button className="button" type="submit" disabled={busy || !orderInput.trim()}>Add order</button>
-      </form>
+      </div>
       {error && <p className="notice error" role="alert">{error}</p>}
 
       {orders.length > 0 && (
@@ -83,11 +89,8 @@ export default function NewPackingList() {
         </ul>
       )}
 
+      <p className="muted">Freight and delivery address can be filled in now or at final review.</p>
       <div className="grid-2">
-        <label className="field">
-          <span>Customer name</span>
-          <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
-        </label>
         <label className="field">
           <span>Freight carrier</span>
           <input value={freightCarrier} onChange={(e) => setFreightCarrier(e.target.value)} placeholder="TFM Express" />
@@ -97,35 +100,7 @@ export default function NewPackingList() {
           <input type="date" value={shipDate} onChange={(e) => setShipDate(e.target.value)} />
         </label>
       </div>
-      <fieldset className="address-fields">
-        <legend>Deliver to</legend>
-        <label className="field">
-          <span>Deliver to — company / attention</span>
-          <input value={shipTo.company} onChange={setAddr('company')} placeholder="STYLERUNNER DC" />
-        </label>
-        <label className="field">
-          <span>Street address</span>
-          <input value={shipTo.address1} onChange={setAddr('address1')} autoComplete="off" />
-        </label>
-        <label className="field">
-          <span>Address line 2</span>
-          <input value={shipTo.address2} onChange={setAddr('address2')} placeholder="Entrance, unit, warehouse" />
-        </label>
-        <div className="grid-3">
-          <label className="field">
-            <span>Suburb</span>
-            <input value={shipTo.city} onChange={setAddr('city')} />
-          </label>
-          <label className="field">
-            <span>State</span>
-            <input value={shipTo.province} onChange={setAddr('province')} placeholder="VIC" maxLength={20} />
-          </label>
-          <label className="field">
-            <span>Postcode</span>
-            <input value={shipTo.zip} onChange={setAddr('zip')} inputMode="numeric" maxLength={12} />
-          </label>
-        </div>
-      </fieldset>
+      <AddressFields value={shipTo} onChange={setShipTo} />
       <label className="field">
         <span>Notes or special instructions</span>
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
