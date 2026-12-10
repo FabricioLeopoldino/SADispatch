@@ -14,11 +14,14 @@ export function renderPalletsPdf(pl) {
       doc.fillColor(MOSS).font('Helvetica-Bold').fontSize(54).text(`PALLET ${pallet.position} OF ${total}`, left, y + 8, { width: TABLE_WIDTH, align: 'center' });
       y += 86;
 
-      const third = (TABLE_WIDTH - 20) / 3;
-      infoBox(doc, { x: left, y, width: third, height: 52, label: 'PO NUMBER', value: refs.pos.join(' / ') });
-      infoBox(doc, { x: left + third + 10, y, width: third, height: 52, label: 'ORDER NUMBER', value: refs.orders.join(' / ') });
-      infoBox(doc, { x: left + (third + 10) * 2, y, width: third, height: 52, label: 'SHIP TO', value: pl.customerName });
-      y += 62;
+      // Order number first and largest: it is what the warehouse and the carrier look for.
+      const wide = (TABLE_WIDTH - 20) * 0.44;
+      const narrow = (TABLE_WIDTH - 20 - wide) / 2;
+      infoBox(doc, { x: left, y, width: wide, height: 60, label: 'ORDER NUMBER', value: refs.orders.join(' / '),
+        fill: MOSS, labelColor: '#DCE7D9', valueColor: '#FFFFFF', valueSize: 24 });
+      infoBox(doc, { x: left + wide + 10, y, width: narrow, height: 60, label: 'PO NUMBER', value: refs.pos.join(' / ') });
+      infoBox(doc, { x: left + wide + narrow + 20, y, width: narrow, height: 60, label: 'SHIP TO', value: pl.customerName });
+      y += 70;
 
       const half = (TABLE_WIDTH - 10) / 2;
       for (const [k, [value, label]] of [[num(pallet.totals.cartons), 'CARTONS'], [num(pallet.totals.units), 'TOTAL UNITS']].entries()) {
