@@ -70,3 +70,27 @@ test('valores não inteiros ou negativos são erro', () => {
 test('item válido não tem erro', () => {
   expect(validateItem(sr.pallets[2].items[0])).toEqual([]);
 });
+
+describe('envio parcial', () => {
+  const pallet = (units) => [{ items: [{ productName: 'Box', displayName: 'Box', fullCartons: units / 10, unitsPerCarton: 10, partials: [] }] }];
+
+  test('desconta o já enviado: pedido 5000, já enviado 2500, montado 2500 → ok', () => {
+    const [r] = compareWithOrders(pallet(2500), [{ productName: 'Box', quantity: 5000, shippedBefore: 2500 }]);
+    expect(r).toMatchObject({ ordered: 5000, shippedBefore: 2500, toSend: 2500, packed: 2500, remaining: 0, diff: 0, status: 'ok' });
+  });
+
+  test('envio parcial marcado: falta vira "partial", não erro', () => {
+    const [r] = compareWithOrders(pallet(1000), [{ productName: 'Box', quantity: 5000, shippedBefore: 2500 }], { partial: true });
+    expect(r).toMatchObject({ toSend: 2500, packed: 1000, remaining: 1500, status: 'partial' });
+  });
+
+  test('sem marcar envio parcial, a falta continua "short"', () => {
+    const [r] = compareWithOrders(pallet(1000), [{ productName: 'Box', quantity: 5000, shippedBefore: 2500 }]);
+    expect(r).toMatchObject({ status: 'short', diff: -1500 });
+  });
+
+  test('produto já todo enviado e não montado agora → ok', () => {
+    const [r] = compareWithOrders([], [{ productName: 'Box', quantity: 300, shippedBefore: 300 }]);
+    expect(r).toMatchObject({ toSend: 0, packed: 0, status: 'ok' });
+  });
+});
