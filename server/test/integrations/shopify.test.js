@@ -104,3 +104,13 @@ test('pedido editado usa a quantidade atual (currentQuantity) e ignora itens rem
   expect(o.lines).toEqual([{ productName: 'Sherridon Homes Settlement Gift Box', quantity: 40 }]);
   expect(JSON.parse(fetch.mock.calls[0][1].body).query).toContain('currentQuantity');
 });
+
+test('lê quanto o Shopify já marcou como enviado (fulfilled) em cada item', async () => {
+  const body = { data: { orders: { nodes: [{ name: '#40033', createdAt: '2026-12-10T03:44:18Z', lineItems: { nodes: [
+    { name: 'Gift Box', quantity: 5000, currentQuantity: 5000, unfulfilledQuantity: 2500 },
+  ] } }] } } };
+  const fetch = fetchReturning(200, body);
+  const o = await createShopify({ shop: 's', token: 't', fetch }).getOrder('40033');
+  expect(o.lines).toEqual([{ productName: 'Gift Box', quantity: 5000, fulfilledQuantity: 2500 }]);
+  expect(JSON.parse(fetch.mock.calls[0][1].body).query).toContain('unfulfilledQuantity');
+});
