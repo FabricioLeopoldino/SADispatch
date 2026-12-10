@@ -11,6 +11,7 @@ export const createPackingListSchema = z.object({
   poNumbers: z.array(text(40).min(1)).max(20).default([]),
   orderPos: z.record(z.string(), text(40)).default({}),
   customerName: text(120).optional(),
+  shipTo: shipToSchema.optional(),
   freightCarrier: text(80).optional(),
   shipDate: z.iso.date().optional(),
   notes: text(2000).optional(),
