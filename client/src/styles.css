@@ -230,3 +230,7 @@ html, body { overflow-x: hidden; }
   .brand img { height: 30px; }
   .topbar-user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 }
+.order-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: end; }
+.order-header .row-form { margin: 0; }
+@media (max-width: 700px) { .order-header { grid-template-columns: 1fr; } }
+.final-details { margin-top: 1.5rem; display: grid; gap: .75rem; }
