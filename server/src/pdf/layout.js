@@ -110,9 +110,9 @@ export function fitText(doc, text, { x, y, width, max, min = 9, font = 'Helvetic
 }
 
 // A labelled box: small label on top, value below. Used for PO, orders, totals.
-export function infoBox(doc, { x, y, width, height, label, value, fill = TINT, valueSize = 13, valueColor = INK, align = 'left' }) {
+export function infoBox(doc, { x, y, width, height, label, value, fill = TINT, valueSize = 13, valueColor = INK, labelColor = MUTED, align = 'left' }) {
   doc.roundedRect(x, y, width, height, 6).fill(fill);
-  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(MUTED).text(label, x + 10, y + 9, { width: width - 20, align });
+  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(labelColor).text(label, x + 10, y + 9, { width: width - 20, align });
   fitText(doc, String(value || '—'), { x: x + 10, y: y + 22, width: width - 20, max: valueSize, color: valueColor, align });
 }
 
