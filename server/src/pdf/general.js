@@ -14,12 +14,12 @@ export function renderGeneralPdf(pl) {
     let y = drawBrand(doc, { title: 'PACKING LIST', subtitle: `Date ${date}` });
 
     const third = (TABLE_WIDTH - 20) / 3;
-    const box = (col, row, label, value, h = 50) => infoBox(doc, { x: left + col * (third + 10), y: y + row, width: third, height: h, label, value, valueSize: 11 });
-    box(0, 0, 'FROM', 'Scent Australia Pty Ltd');
-    box(1, 0, 'PO NUMBER', pl.poNumbers.join(' / '));
+    const box = (col, row, label, value, extra = {}) => infoBox(doc, { x: left + col * (third + 10), y: y + row, width: third, height: 50, label, value, valueSize: 11, ...extra });
+    box(0, 0, 'ORDER NO.', pl.orderNumbers.join(' / '), { fill: MOSS, labelColor: '#DCE7D9', valueColor: '#FFFFFF', valueSize: 16 });
+    box(1, 0, 'FROM', 'Scent Australia Pty Ltd');
     box(2, 0, 'DATE', date);
     box(0, 60, 'SHIP TO (CUSTOMER)', pl.customerName);
-    box(1, 60, 'ORDER NO.', pl.orderNumbers.join(' / '));
+    box(1, 60, 'PO NUMBER', pl.poNumbers.join(' / '));
     box(2, 60, 'FREIGHT CARRIER', pl.freightCarrier);
     // Delivery address spans two columns and can wrap to three lines.
     doc.roundedRect(left, y + 120, third * 2 + 10, 62, 6).fill(TINT);
