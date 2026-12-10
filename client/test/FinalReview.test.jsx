@@ -24,3 +24,22 @@ test('comparação mostra o que bate e o que falta', () => {
   expect(screen.getByText('Matches the order')).toBeInTheDocument(); // gift box 140
   expect(screen.getByText('30 short')).toBeInTheDocument(); // candle 0 of 30
 });
+
+test('manager atualiza carrier e endereço na revisão final e eles vão na assinatura', async () => {
+  const pl = makePl({ status: 'final_review', items: [[gift(11, [8])]], extra: { signatures: sig, freightCarrier: '', shipTo: { city: 'Prestons' } } });
+  let sent;
+  const mutate = vi.fn(async (fn) => { const api = await import('../src/api.js'); vi.spyOn(api.api, 'post').mockImplementation(async (_u, b) => { sent = b; return {}; }); await fn({ version: 3 }); });
+  render(<FinalReview pl={pl} mutate={mutate} />);
+  expect(screen.getByLabelText('Suburb')).toHaveValue('Prestons');
+  await userEvent.type(screen.getByLabelText('Freight carrier'), 'TFM EXPRESS');
+  await userEvent.type(screen.getByLabelText('Deliver to — company / attention'), 'STYLERUNNER DC');
+  await userEvent.type(screen.getByLabelText('Street address'), '35 Yarrunga Street');
+  await userEvent.click(screen.getByRole('button', { name: 'Approve and sign' }));
+  expect(sent).toMatchObject({ version: 3, freightCarrier: 'TFM EXPRESS', shipTo: { company: 'STYLERUNNER DC', address1: '35 Yarrunga Street', city: 'Prestons' } });
+});
+
+test('avisa quando carrier ou endereço estão vazios antes de assinar', () => {
+  const pl = makePl({ status: 'final_review', items: [[gift(11, [8])]], extra: { signatures: sig, freightCarrier: '', shipTo: {} } });
+  render(<FinalReview pl={pl} mutate={async () => {}} />);
+  expect(screen.getByText(/Freight carrier and delivery address are empty/)).toBeInTheDocument();
+});
