@@ -92,3 +92,15 @@ test('consulta pede só produtos — nenhum dado protegido do cliente', async ()
   expect(o.shipTo).toEqual({});
   expect(o.lines).toHaveLength(4);
 });
+
+test('pedido editado usa a quantidade atual (currentQuantity) e ignora itens removidos', async () => {
+  const edited = { data: { orders: { nodes: [{ name: '#40032', createdAt: '2026-12-10T03:44:18Z', lineItems: { nodes: [
+    { name: 'Sherridon Homes Settlement Gift Box', quantity: 100, currentQuantity: 40 },
+    { name: 'Removed Candle', quantity: 12, currentQuantity: 0 },
+  ] } }] } } };
+  const fetch = fetchReturning(200, edited);
+  const shopify = createShopify({ shop: 's', token: 't', fetch });
+  const o = await shopify.getOrder('40032');
+  expect(o.lines).toEqual([{ productName: 'Sherridon Homes Settlement Gift Box', quantity: 40 }]);
+  expect(JSON.parse(fetch.mock.calls[0][1].body).query).toContain('currentQuantity');
+});
