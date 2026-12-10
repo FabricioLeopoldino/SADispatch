@@ -16,6 +16,8 @@ const schema = z.object({
   SHAREPOINT_DRIVE_ID: z.string().optional(),
   TEAMS_WEBHOOK_URL: z.string().optional(),
   APP_URL: z.string().optional(),
+  BOOTSTRAP_ADMIN_NAME: z.string().optional(),
+  BOOTSTRAP_ADMIN_PIN: z.string().optional(),
   LOCAL_STORAGE_DIR: z.string().default('uploads'),
 });
 
