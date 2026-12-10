@@ -1,4 +1,4 @@
-import { renderToBuffer, drawBrand, drawFooter, headerRow, palletRows, ensureSpace, infoBox, formatDate, num,
+import { renderToBuffer, drawBrand, drawFooter, headerRow, palletRows, ensureSpace, infoBox, partialBanner, unitsToFollow, formatDate, num,
   TABLE_WIDTH, INK, MUTED, RULE, MOSS, TINT } from './layout.js';
 
 function addressLines(a = {}) {
@@ -27,6 +27,11 @@ export function renderGeneralPdf(pl) {
     doc.font('Helvetica').fontSize(10).fillColor(INK).text(addressLines(pl.shipTo) || '—', left + 10, y + 141, { width: third * 2 - 10 });
     infoBox(doc, { x: left + (third + 10) * 2, y: y + 120, width: third, height: 62, label: 'TOTAL PALLETS', value: String(pl.pallets.length), valueSize: 22, valueColor: MOSS });
     y += 200;
+    if (pl.partial) {
+      const left2 = unitsToFollow(pl);
+      y = partialBanner(doc, { x: left, y: y - 8, width: TABLE_WIDTH,
+        text: left2 > 0 ? `PARTIAL SHIPMENT — ${num(left2)} units to follow in a later shipment` : 'PARTIAL SHIPMENT — balance to follow' });
+    }
 
     y = headerRow(doc, y);
     const total = pl.pallets.length;
