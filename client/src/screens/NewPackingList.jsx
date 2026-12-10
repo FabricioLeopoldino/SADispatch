@@ -14,6 +14,7 @@ export default function NewPackingList() {
   const [shipDate, setShipDate] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()));
   const [notes, setNotes] = useState('');
   const [shipTo, setShipTo] = useState(EMPTY_ADDRESS);
+  const [partial, setPartial] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -43,7 +44,7 @@ export default function NewPackingList() {
     try {
       const pl = await api.post('/api/packing-lists', {
         orderNumbers: orders.map((o) => o.orderNumber), orderPos: pos, poNumbers: [],
-        customerName: customerName.trim() || undefined, shipTo, freightCarrier, shipDate, notes,
+        customerName: customerName.trim() || undefined, shipTo, partial, freightCarrier, shipDate, notes,
       });
       navigate(`/packing-lists/${pl.id}`);
     } catch (err) {
@@ -89,6 +90,10 @@ export default function NewPackingList() {
         </ul>
       )}
 
+      <label className="check-field">
+        <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
+        <span>Partial shipment — the rest of the order will be sent later</span>
+      </label>
       <p className="muted">Freight and delivery address can be filled in now or at final review.</p>
       <div className="grid-2">
         <label className="field">
