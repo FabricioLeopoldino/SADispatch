@@ -18,7 +18,7 @@ const ORDER_QUERY = `query FindOrder($q: String!) {
     nodes {
       name
       createdAt
-      lineItems(first: 100) { nodes { name quantity } }
+      lineItems(first: 100) { nodes { name quantity currentQuantity } }
     }
   }
 }`;
@@ -70,7 +70,10 @@ function toSnapshot(orderNumber, node) {
     orderNumber,
     company: '',
     shipTo: {},
-    lines: node.lineItems.nodes.map((l) => ({ productName: l.name, quantity: l.quantity })),
+    // currentQuantity reflects order edits (items removed or reduced after the order was placed).
+    lines: node.lineItems.nodes
+      .map((l) => ({ productName: l.name, quantity: l.currentQuantity ?? l.quantity }))
+      .filter((l) => l.quantity > 0),
     raw: node,
   };
 }
