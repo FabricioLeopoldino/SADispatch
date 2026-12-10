@@ -72,3 +72,28 @@ test('ver pedido abre a janela com as linhas', async () => {
   expect(await screen.findByRole('dialog')).toHaveTextContent('Dawn Candle');
   expect(screen.getByRole('dialog')).toHaveTextContent('200');
 });
+
+test('endereço de entrega é digitado e enviado junto', async () => {
+  const calls = setup({
+    'GET /api/orders/:n': () => [200, { orderNumber: '40031', company: '', shipTo: {}, lines: [{ productName: 'Dawn Candle', quantity: 200 }] }],
+  });
+  await addOrder('40031');
+  await screen.findByText('#40031');
+  await userEvent.type(screen.getByLabelText('Customer name'), 'Stylerunner');
+  await userEvent.type(screen.getByLabelText('Deliver to — company / attention'), 'STYLERUNNER DC');
+  await userEvent.type(screen.getByLabelText('Street address'), '35 Yarrunga Street');
+  await userEvent.type(screen.getByLabelText('Suburb'), 'Prestons');
+  await userEvent.type(screen.getByLabelText('State'), 'NSW');
+  await userEvent.type(screen.getByLabelText('Postcode'), '2170');
+  await userEvent.click(screen.getByRole('button', { name: 'Create packing list' }));
+  await screen.findByText('Opened packing list');
+  const post = calls.find((c) => c.method === 'POST');
+  expect(post.body.shipTo).toMatchObject({ company: 'STYLERUNNER DC', address1: '35 Yarrunga Street', city: 'Prestons', province: 'NSW', zip: '2170' });
+});
+
+test('sem nome do cliente o botão de criar fica desabilitado', async () => {
+  setup({ 'GET /api/orders/:n': () => [200, { orderNumber: '40031', company: '', shipTo: {}, lines: [] }] });
+  await addOrder('40031');
+  await screen.findByText('#40031');
+  expect(screen.getByRole('button', { name: 'Create packing list' })).toBeDisabled();
+});
