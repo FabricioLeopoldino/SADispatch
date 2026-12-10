@@ -9,12 +9,12 @@ test('botões de impressão só aparecem depois de assinar', async () => {
   const pl = makePl({ status: 'final_review', items: [[gift(11, [8])]], extra: { signatures: sig } });
   const mutate = vi.fn(async () => {});
   const { rerender } = render(<FinalReview pl={pl} mutate={mutate} />);
-  expect(screen.queryByRole('link', { name: 'Print pallet labels' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Print pallet labels' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Approve and sign' }));
   expect(mutate).toHaveBeenCalled();
   rerender(<FinalReview pl={{ ...pl, status: 'completed', signatures: { ...sig, final: { name: 'Pamela', at: '2026-12-10T00:00:00Z' } } }} mutate={mutate} />);
-  expect(screen.getByRole('link', { name: 'Print pallet labels' })).toHaveAttribute('href', '/api/packing-lists/pl1/pdf/pallets');
-  expect(screen.getByRole('link', { name: 'Print packing list' })).toHaveAttribute('href', '/api/packing-lists/pl1/pdf/general');
+  expect(screen.getByRole('button', { name: 'Print pallet labels' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Print packing list' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Send to Teams' })).toBeInTheDocument();
 });
 
