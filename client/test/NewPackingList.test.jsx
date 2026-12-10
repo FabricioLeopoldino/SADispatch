@@ -105,3 +105,13 @@ test('nome do cliente fica ao lado do número do pedido; frete e endereço são 
   expect(order.closest('.order-header')).toBe(customer.closest('.order-header'));
   expect(screen.getByText(/Freight and delivery address can be filled in now or at final review/)).toBeInTheDocument();
 });
+
+test('marcar envio parcial na criação envia partial: true', async () => {
+  const calls = setup();
+  await addOrder('38020');
+  await screen.findByText('#38020');
+  await userEvent.click(screen.getByLabelText(/Partial shipment/));
+  await userEvent.click(screen.getByRole('button', { name: 'Create packing list' }));
+  await screen.findByText('Opened packing list');
+  expect(calls.find((c) => c.method === 'POST').body.partial).toBe(true);
+});
