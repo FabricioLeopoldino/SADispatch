@@ -32,8 +32,47 @@ export async function saveSnapshot(q, packingListId, order) {
     'insert into order_snapshots (packing_list_id, order_number, raw) values ($1, $2, $3) returning id',
     [packingListId, order.orderNumber, { ...order.raw, company: order.company, shipTo: order.shipTo }]);
   for (const l of order.lines) {
-    await q.query('insert into order_lines (snapshot_id, product_name, quantity) values ($1, $2, $3)',
-      [rows[0].id, l.productName, l.quantity]);
+    const dispatchShipped = await shippedBySaDispatch(q, packingListId, order.orderNumber, l.productName);
+    await q.query(
+      'insert into order_lines (snapshot_id, product_name, quantity, shopify_fulfilled, dispatch_shipped) values ($1, $2, $3, $4, $5)',
+      [rows[0].id, l.productName, l.quantity, l.fulfilledQuantity ?? 0, dispatchShipped]);
+  }
+}
+
+// Units of this order line already sent by other completed packing lists.
+async function shippedBySaDispatch(q, packingListId, orderNumber, productName) {
+  const { rows } = await q.query(
+    `select coalesce(sum(s.quantity), 0)::int as n from shipments s join packing_lists p on p.id = s.packing_list_id
+      where p.status = 'completed' and s.packing_list_id <> $1 and s.order_number = $2 and s.product_name = $3`,
+    [packingListId, orderNumber, productName]);
+  return rows[0].n;
+}
+
+// On final sign-off, records what this packing list sends of each order line. Packed units of a product
+// go to the oldest order first, up to what that order still has to send; any extra goes to the last order.
+export async function recordShipments(q, pl) {
+  await q.query('delete from shipments where packing_list_id = $1', [pl.id]);
+  const packed = new Map(pl.comparison.map((c) => [c.productName, c.packed]));
+  const byProduct = new Map();
+  for (const o of [...pl.orders].sort((a, b) => a.orderNumber.localeCompare(b.orderNumber, 'en', { numeric: true }))) {
+    for (const l of o.lines) {
+      if (!byProduct.has(l.productName)) byProduct.set(l.productName, []);
+      byProduct.get(l.productName).push({ orderNumber: o.orderNumber, toSend: Math.max(0, l.quantity - l.shippedBefore) });
+    }
+  }
+  for (const [productName, lines] of byProduct) {
+    let left = packed.get(productName) ?? 0;
+    lines.forEach((line, i) => {
+      const take = i === lines.length - 1 ? left : Math.min(left, line.toSend);
+      line.take = take;
+      left -= take;
+    });
+    for (const line of lines) {
+      if (line.take > 0) {
+        await q.query('insert into shipments (packing_list_id, order_number, product_name, quantity) values ($1, $2, $3, $4)',
+          [pl.id, line.orderNumber, productName, line.take]);
+      }
+    }
   }
 }
 
@@ -57,7 +96,14 @@ export async function loadPackingList(q, id) {
     orderNumber: s.order_number,
     company: s.raw?.company ?? '',
     fetchedAt: iso(s.fetched_at),
-    lines: lines.filter((l) => l.snapshot_id === s.id).map((l) => ({ productName: l.product_name, quantity: l.quantity })),
+    lines: lines.filter((l) => l.snapshot_id === s.id).map((l) => ({
+      productName: l.product_name,
+      quantity: l.quantity,
+      shopifyFulfilled: l.shopify_fulfilled ?? 0,
+      dispatchShipped: l.dispatch_shipped ?? 0,
+      // Larger of the two, never the sum: the same shipment may be recorded in both places.
+      shippedBefore: Math.min(l.quantity, Math.max(l.shopify_fulfilled ?? 0, l.dispatch_shipped ?? 0)),
+    })),
   }));
 
   const palletRows = (await q.query('select * from pallets where packing_list_id = $1 order by position', [id])).rows;
@@ -124,7 +170,8 @@ export async function loadPackingList(q, id) {
     orders,
     pallets,
     totals: grandTotals(pallets),
-    comparison: compareWithOrders(pallets, orders.flatMap((o) => o.lines)),
+    partial: Boolean(pl.partial),
+    comparison: compareWithOrders(pallets, orders.flatMap((o) => o.lines), { partial: Boolean(pl.partial) }),
     checkRound: round,
     checks: checkRows.filter((c) => c.round === round).map((c) => ({
       palletItemId: c.pallet_item_id, status: c.status, comment: c.comment, checkedBy: c.checked_by,
