@@ -4,14 +4,17 @@ import { num, stamp, plural } from '../format.js';
 import ComparisonTable from '../components/ComparisonTable.jsx';
 import PalletTable from '../components/PalletTable.jsx';
 import SignatureLine from '../components/SignatureLine.jsx';
+import AddressFields, { EMPTY_ADDRESS, hasAddress } from '../components/AddressFields.jsx';
 
 export default function FinalReview({ pl, mutate }) {
   const [carrier, setCarrier] = useState(pl.freightCarrier ?? '');
+  const [shipTo, setShipTo] = useState({ ...EMPTY_ADDRESS, ...(pl.shipTo ?? {}) });
+  const missing = [!carrier.trim() && 'Freight carrier', !hasAddress(shipTo) && 'delivery address'].filter(Boolean);
   const done = pl.status === 'completed';
   const teamsSent = pl.events.filter((e) => e.type === 'teams_sent').at(-1);
   const mismatches = pl.comparison.filter((c) => c.status !== 'ok').length;
 
-  const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, { version: cur.version, freightCarrier: carrier }), 'Approved and signed');
+  const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, { version: cur.version, freightCarrier: carrier, shipTo }), 'Approved and signed');
   const toTeams = () => mutate(() => api.post(`/api/packing-lists/${pl.id}/teams`), 'Sent to Teams');
 
   return (
@@ -41,10 +44,17 @@ export default function FinalReview({ pl, mutate }) {
       <SignatureLine label="Approved by" signature={pl.signatures.final} />
 
       {!done ? (
-        <div className="actions">
-          <label className="field grow"><span>Freight carrier</span><input value={carrier} onChange={(e) => setCarrier(e.target.value)} /></label>
-          <button className="button primary big" onClick={sign}>Approve and sign</button>
-        </div>
+        <section className="final-details">
+          <h2>Freight and delivery</h2>
+          <label className="field"><span>Freight carrier</span><input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="TFM Express" /></label>
+          <AddressFields value={shipTo} onChange={setShipTo} />
+          {missing.length > 0 && (
+            <p className="notice warn">{missing.join(' and ').replace(/^./, (c) => c.toUpperCase())} {missing.length > 1 ? 'are' : 'is'} empty. The printed packing list will show a blank.</p>
+          )}
+          <div className="actions">
+            <button className="button primary big" onClick={sign}>Approve and sign</button>
+          </div>
+        </section>
       ) : (
         <div className="actions">
           <a className="button primary" href={`/api/packing-lists/${pl.id}/pdf/pallets`} target="_blank" rel="noreferrer">Print pallet labels</a>
