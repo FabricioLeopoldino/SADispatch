@@ -1,4 +1,6 @@
 // Read-only Shopify access. Only `read_orders` is ever granted; this module must never write.
+// It reads products and quantities only — no names, addresses, emails or phones (protected
+// customer data). The delivery address is typed by the manager in the app.
 export const API_VERSION = '2025-10';
 
 export class InvalidOrderNumber extends Error {}
@@ -16,7 +18,6 @@ const ORDER_QUERY = `query FindOrder($q: String!) {
     nodes {
       name
       createdAt
-      shippingAddress { company name address1 address2 city provinceCode zip }
       lineItems(first: 100) { nodes { name quantity } }
     }
   }
@@ -65,14 +66,10 @@ export function createShopify({ shop, token, clientId, clientSecret, fetch = glo
 }
 
 function toSnapshot(orderNumber, node) {
-  const a = node.shippingAddress ?? {};
   return {
     orderNumber,
-    company: a.company ?? a.name ?? '',
-    shipTo: {
-      name: a.name ?? '', company: a.company ?? '', address1: a.address1 ?? '', address2: a.address2 ?? '',
-      city: a.city ?? '', province: a.provinceCode ?? '', zip: a.zip ?? '',
-    },
+    company: '',
+    shipTo: {},
     lines: node.lineItems.nodes.map((l) => ({ productName: l.name, quantity: l.quantity })),
     raw: node,
   };
