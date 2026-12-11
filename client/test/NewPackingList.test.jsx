@@ -115,3 +115,22 @@ test('marcar envio parcial na criação envia partial: true', async () => {
   await screen.findByText('Opened packing list');
   expect(calls.find((c) => c.method === 'POST').body.partial).toBe(true);
 });
+
+test('vindo do card de saldo: pedido, cliente, endereço e envio parcial já preenchidos', async () => {
+  const calls = mockApi({
+    'GET /api/orders/:n': () => [200, order('40033', '')],
+    'POST /api/packing-lists': (body) => [201, { id: 'pl2', ...body }],
+  });
+  const prefill = { orderNumber: '40033', customerName: 'Sherridon Homes', shipTo: { company: 'Sherridon DC', city: 'Truganina' } };
+  render(<MemoryRouter initialEntries={[{ pathname: '/new', state: { prefill } }]}><Routes>
+    <Route path="/new" element={<NewPackingList />} />
+    <Route path="/packing-lists/:id" element={<p>Opened packing list</p>} />
+  </Routes></MemoryRouter>);
+  expect(await screen.findByText('#40033')).toBeInTheDocument();
+  expect(screen.getByLabelText('Customer name')).toHaveValue('Sherridon Homes');
+  expect(screen.getByLabelText('Suburb')).toHaveValue('Truganina');
+  expect(screen.getByLabelText(/Partial shipment/)).toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: 'Create packing list' }));
+  await screen.findByText('Opened packing list');
+  expect(calls.find((c) => c.method === 'POST').body).toMatchObject({ orderNumbers: ['40033'], partial: true, shipTo: { city: 'Truganina' } });
+});
