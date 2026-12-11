@@ -171,6 +171,7 @@ export async function loadPackingList(q, id) {
     pallets,
     totals: grandTotals(pallets),
     partial: Boolean(pl.partial),
+    shipmentsOfOrder: await shipmentsOfOrder(q, pl, orders.map((o) => o.orderNumber)),
     comparison: compareWithOrders(pallets, orders.flatMap((o) => o.lines), { partial: Boolean(pl.partial) }),
     checkRound: round,
     checks: checkRows.filter((c) => c.round === round).map((c) => ({
@@ -195,4 +196,17 @@ export function mergePos(orderPos = {}, poNumbers = [], normalize) {
 export async function getSetting(q, key, fallback) {
   const { rows } = await q.query('select value from settings where key = $1', [key]);
   return rows[0] ? rows[0].value : fallback;
+}
+
+// Other completed packing lists that shipped any of the same orders, oldest first, plus this one.
+// Empty when this packing list is the only shipment.
+async function shipmentsOfOrder(q, pl, orderNumbers) {
+  if (orderNumbers.length === 0) return [];
+  const { rows } = await q.query(
+    `select distinct p.id, p.completed_at, p.partial from packing_lists p join order_snapshots s on s.packing_list_id = p.id
+      where p.status = 'completed' and s.order_number = any($1::text[]) order by p.completed_at`, [orderNumbers]);
+  const list = rows.map((r) => ({ id: r.id, completedAt: iso(r.completed_at), partial: r.partial }));
+  if (!list.some((s) => s.id === pl.id)) list.push({ id: pl.id, completedAt: null, partial: Boolean(pl.partial) });
+  if (list.length <= 1) return [];
+  return list.map((s, i) => ({ ...s, number: i + 1, current: s.id === pl.id }));
 }
