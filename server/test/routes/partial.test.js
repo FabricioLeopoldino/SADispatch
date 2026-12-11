@@ -1,48 +1,4 @@
-import { makeTestApp } from '../helpers/app.js';
-import { createFakeShopify } from '../../src/integrations/shopify.js';
-import { createLocalStorage } from '../../src/integrations/storage.js';
-import { jpeg } from '../helpers/flow.js';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
-// Order #50000: 5000 Gift Boxes, sent in two shipments of 2500.
-function shopifyWith(fulfilled = 0) {
-  return createFakeShopify([{ orderNumber: '50000', company: '', lines: [{ productName: 'Gift Box', quantity: 5000, fulfilledQuantity: fulfilled }] }]);
-}
-const items = (units) => [{ productName: 'Gift Box', displayName: 'Gift Box', fullCartons: units / 10, unitsPerCarton: 10, partials: [] }];
-
-async function shipAndComplete(t, units, body = {}) {
-  const create = await t.manager.post('/api/packing-lists').send({ orderNumbers: ['50000'], customerName: 'Sherridon', ...body });
-  const id = create.body.id;
-  const get = async () => (await t.manager.get(`/api/packing-lists/${id}`)).body;
-  let pl = await get();
-  const pallet = await t.assistant.post(`/api/packing-lists/${id}/pallets`).send({ version: pl.version });
-  pl = await get();
-  const palletId = pallet.body.pallets[0].id;
-  await t.assistant.put(`/api/pallets/${palletId}/items`).send({ version: pl.version, items: items(units) });
-  await t.assistant.post(`/api/pallets/${palletId}/photos`).attach('photo', jpeg(id), { filename: 'p.jpg', contentType: 'image/jpeg' });
-  pl = await get();
-  await t.assistant.post(`/api/packing-lists/${id}/submit`).send({ version: pl.version });
-  pl = await get();
-  await t.checker.put(`/api/packing-lists/${id}/checks`).send({ version: pl.version, checks: pl.pallets[0].items.map((i) => ({ palletItemId: i.id, status: 'ok' })) });
-  pl = await get();
-  await t.checker.post(`/api/packing-lists/${id}/approve-check`).send({ version: pl.version });
-  pl = await get();
-  const signed = await t.manager.post(`/api/packing-lists/${id}/sign-final`).send({ version: pl.version });
-  return signed;
-}
-
-async function setup(fulfilled) {
-  const shop = { current: shopifyWith(fulfilled) };
-  const storage = createLocalStorage(mkdtempSync(path.join(tmpdir(), 'pl-')));
-  const t = await makeTestApp({ shopify: { getOrder: (n) => shop.current.getOrder(n) }, storage });
-  t.setFulfilled = (n) => { shop.current = shopifyWith(n); };
-  t.manager = await t.as('manager');
-  t.assistant = await t.as('assistant');
-  t.checker = await t.as('checker');
-  return t;
-}
+import { setupShipments as setup, shipAndComplete } from '../helpers/shipments.js';
 
 test('primeiro envio parcial: falta aparece como "partial" e o PL fica marcado', async () => {
   const t = await setup(0);
