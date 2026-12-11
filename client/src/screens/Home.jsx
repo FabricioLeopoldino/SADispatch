@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import BalanceCard from '../components/BalanceCard.jsx';
 
 const MENU = [
   { to: '/new', title: 'New packing list', text: 'Start from the Shopify order numbers', roles: ['manager'] },
@@ -14,6 +15,7 @@ export default function Home({ user }) {
   return (
     <main className="page">
       <h1>Good to see you, {user.name}</h1>
+      {(user.role === 'manager' || user.role === 'admin') && <BalanceCard />}
       <nav className="menu">
         {items.map((m) => (
           <Link key={m.to} to={m.to} className="menu-item">
