@@ -5,6 +5,7 @@ import FollowUp from './FollowUp.jsx';
 import Check from './Check.jsx';
 import FinalReview from './FinalReview.jsx';
 import HistoryDetail from './HistoryDetail.jsx';
+import ShipmentsOfOrder from '../components/ShipmentsOfOrder.jsx';
 
 const can = (user, roles) => user.role === 'admin' || roles.includes(user.role);
 
@@ -27,7 +28,8 @@ export default function PackingListPage({ user, archive = false }) {
       <header className="pl-head">
         <div>
           <h1>{pl.customerName}</h1>
-          <p className="muted">Orders {pl.orderNumbers.map((o) => `#${o}`).join(', ')} · {STATUS_LABEL[pl.status]}</p>
+          <p className="muted">Orders {pl.orderNumbers.map((o) => `#${o}`).join(', ')} · {STATUS_LABEL[pl.status]}{pl.partial ? ' · Partial shipment' : ''}</p>
+          <ShipmentsOfOrder shipments={pl.shipmentsOfOrder} />
         </div>
       </header>
       {notice && <p className="notice" role="status">{notice}</p>}
