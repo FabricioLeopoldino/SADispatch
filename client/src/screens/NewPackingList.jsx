@@ -1,27 +1,38 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api, describeError } from '../api.js';
 import OrderModal from '../components/OrderModal.jsx';
 import AddressFields, { EMPTY_ADDRESS } from '../components/AddressFields.jsx';
 
 export default function NewPackingList() {
   const navigate = useNavigate();
+  // Coming from "Balance to follow": the next shipment of a split order.
+  const prefill = useLocation().state?.prefill;
   const [orders, setOrders] = useState([]);
   const [orderInput, setOrderInput] = useState('');
   const [pos, setPos] = useState({});
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState(prefill?.customerName ?? '');
   const [freightCarrier, setFreightCarrier] = useState('');
   const [shipDate, setShipDate] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()));
   const [notes, setNotes] = useState('');
-  const [shipTo, setShipTo] = useState(EMPTY_ADDRESS);
-  const [partial, setPartial] = useState(false);
+  const [shipTo, setShipTo] = useState({ ...EMPTY_ADDRESS, ...(prefill?.shipTo ?? {}) });
+  const [partial, setPartial] = useState(Boolean(prefill));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(null);
 
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefill?.orderNumber && !prefilled.current) { prefilled.current = true; fetchOrder(prefill.orderNumber); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function addOrder(e) {
     e.preventDefault();
-    const n = orderInput.replace(/[#\s]/g, '');
+    await fetchOrder(orderInput);
+  }
+
+  async function fetchOrder(input) {
+    const n = String(input).replace(/[#\s]/g, '');
     if (!n) return;
     if (orders.some((o) => o.orderNumber === n)) { setOrderInput(''); return; }
     setBusy(true);
