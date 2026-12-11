@@ -241,3 +241,18 @@ html, body { overflow-x: hidden; }
 .notice.info { background: #E3ECF4; color: #234A6B; }
 .check-field { display: flex; align-items: center; gap: .6rem; margin: .75rem 0; font-weight: 600; cursor: pointer; }
 .check-field input { width: 1.25rem; height: 1.25rem; accent-color: var(--moss); }
+.balance-card { border: 1.5px solid var(--line); border-left: 6px solid #234A6B; border-radius: var(--radius); padding: 1rem 1.25rem; margin: 0 0 1.5rem; background: #fff; }
+.balance-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.balance-head h2 { margin: 0; }
+.balance-list { list-style: none; margin: .5rem 0 0; padding: 0; }
+.balance-row { padding: .9rem 0; border-top: 1px solid var(--line); }
+.balance-row:first-child { border-top: 0; }
+.balance-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.balance-order { font-size: 1.15rem; }
+.balance-amount { font-size: 1.1rem; font-weight: 700; color: #234A6B; margin: .2rem 0; }
+.balance-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.balance-close { margin-top: .75rem; display: grid; gap: .5rem; max-width: 520px; }
+.notice.small, .muted.small { font-size: .9rem; margin: .4rem 0 0; padding: .4rem .6rem; }
+.muted.small { padding: 0; }
+.shipments-of-order { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; margin-top: .3rem; font-size: .95rem; }
+.button.danger { background: var(--red); border-color: var(--red); color: #fff; }
