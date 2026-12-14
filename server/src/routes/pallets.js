@@ -4,8 +4,8 @@ import multer from 'multer';
 import { z } from 'zod';
 import { requireRole } from '../auth/session.js';
 import { HttpError } from '../http.js';
-import { itemSchema, versionSchema } from '../domain/validation.js';
-import { validateItem } from '../domain/calc.js';
+import { itemSchema, versionSchema, acknowledgementSchema } from '../domain/validation.js';
+import { validateItem, orderMismatches } from '../domain/calc.js';
 import { canTransition, EDITABLE } from '../domain/workflow.js';
 import { bumpVersion, requireStatus, addEvent, loadPackingList } from '../db/packing-lists.js';
 import { folderName } from '../integrations/storage.js';
@@ -67,6 +67,11 @@ export function palletRoutes({ db, clock, storage }) {
     const body = z.object({ version: z.number().int(), items: z.array(itemSchema).max(30) }).parse(req.body);
     const invalid = body.items.map((it, index) => ({ index, errors: validateItem(it) })).filter((x) => x.errors.length);
     if (invalid.length) throw new HttpError(422, 'invalid_items', { items: invalid });
+    const seen = new Set();
+    for (const it of body.items) {
+      if (seen.has(it.productName)) throw new HttpError(422, 'duplicate_product', { productName: it.productName });
+      seen.add(it.productName);
+    }
     const { packing_list_id: id } = await palletOwner(db, req.params.palletId);
     await db.tx(async (t) => {
       await startEditing(t, id, req.user, clock);
@@ -138,7 +143,7 @@ export function palletRoutes({ db, clock, storage }) {
   });
 
   r.post('/packing-lists/:id/submit', assemblers, async (req, res) => {
-    const { version } = versionSchema.parse(req.body);
+    const { version, acknowledgement } = versionSchema.extend({ acknowledgement: acknowledgementSchema }).parse(req.body);
     const pl = await loadPackingList(db, req.params.id);
     const can = canTransition({ from: pl.status, action: 'submit_for_check', role: req.user.role });
     if (!can.ok) throw new HttpError(can.reason === 'role' ? 403 : 409, can.reason);
@@ -147,11 +152,13 @@ export function palletRoutes({ db, clock, storage }) {
     if (empty.length) throw new HttpError(422, 'empty_pallets', { pallets: empty });
     const noPhotos = pl.pallets.filter((p) => p.photos.length === 0).map((p) => p.position);
     if (noPhotos.length) throw new HttpError(422, 'missing_photos', { pallets: noPhotos });
+    const mismatches = orderMismatches(pl.comparison);
+    if (mismatches.length && !acknowledgement) throw new HttpError(422, 'needs_acknowledgement', { products: mismatches });
     const now = clock.now();
     await db.tx(async (t) => {
       await bumpVersion(t, req.params.id, version);
       await t.query("update packing_lists set status = 'checking' where id = $1", [req.params.id]);
-      await addEvent(t, req.params.id, 'signed_assembly', req.user.id, { at: now });
+      await addEvent(t, req.params.id, 'signed_assembly', req.user.id, { at: now, mismatches, reason: mismatches.length ? acknowledgement.reason : null });
       await addEvent(t, req.params.id, 'submitted_for_check', req.user.id, { at: now });
     });
     res.json(await loadPackingList(db, req.params.id));
