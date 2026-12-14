@@ -9,7 +9,7 @@ export function fakeClock(iso = '2026-12-09T23:00:00Z') {
 }
 
 export async function makeTestApp(extra = {}) {
-  const db = await makeTestDb();
+  const db = extra.db ?? await makeTestDb();
   const clock = extra.clock ?? fakeClock();
   const app = createApp({ db, clock, ...extra });
   const users = {
