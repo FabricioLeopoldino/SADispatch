@@ -31,9 +31,11 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
       if (body.shipTo !== undefined) {
         await t.query('update packing_lists set ship_to = $2 where id = $1', [req.params.id, body.shipTo]);
       }
+      // Loaded before it turns completed, so it carries the latest numbers from other shipments of the same orders.
+      const signed = await loadPackingList(t, req.params.id);
       await t.query("update packing_lists set status = 'completed', completed_at = $2 where id = $1", [req.params.id, now]);
       await addEvent(t, req.params.id, 'signed_final', req.user.id, { at: now });
-      await recordShipments(t, await loadPackingList(t, req.params.id));
+      await recordShipments(t, signed);
     });
     const pl = await loadPackingList(db, req.params.id);
     if (storage) {
