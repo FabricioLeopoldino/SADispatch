@@ -6,6 +6,19 @@ import PalletLabel from '../components/PalletLabel.jsx';
 import PalletTable from '../components/PalletTable.jsx';
 import PhotoCapture from '../components/PhotoCapture.jsx';
 import OrderModal from '../components/OrderModal.jsx';
+import OrderCheck from '../components/OrderCheck.jsx';
+import Acknowledge, { EMPTY_ACK, ackReady } from '../components/Acknowledge.jsx';
+import { itemLines, palletTotals, grandTotals, compareWithOrders, orderMismatches } from '../../../shared/calc.js';
+
+// The pallets as they are on screen right now: the pallet being edited uses what is typed, not the last save.
+export function livePallets(pallets, live) {
+  return pallets.map((p) => {
+    if (!live || live.palletId !== p.id) return p;
+    const items = live.items.map((it, i) => ({ ...it, id: p.items[i]?.id ?? `draft-${i}`, lines: itemLines(it) }));
+    const pallet = { ...p, items };
+    return { ...pallet, totals: palletTotals(pallet) };
+  });
+}
 
 export function readinessIssues(pl) {
   if (pl.pallets.length === 0) return ['Add at least one pallet'];
@@ -19,7 +32,18 @@ export default function FollowUp({ pl, mutate, reload }) {
   const [selectedId, setSelectedId] = useState(pl.pallets[0]?.id ?? null);
   const [showOrder, setShowOrder] = useState(false);
   const selected = pl.pallets.find((p) => p.id === selectedId) ?? pl.pallets[0];
-  const issues = readinessIssues(pl);
+  const [live, setLive] = useState(null);
+  const [pending, setPending] = useState({});
+  const [ack, setAck] = useState(EMPTY_ACK);
+  const pallets = livePallets(pl.pallets, live);
+  const shown = { ...pl, pallets };
+  const totals = grandTotals(pallets);
+  const comparison = compareWithOrders(pallets, pl.orders.flatMap((o) => o.lines), { partial: Boolean(pl.partial) });
+  const mismatches = orderMismatches(comparison);
+  const saving = Object.values(pending).some(Boolean);
+  const unfinished = pallets.filter((p) => pending[p.id] === 'unfinished').map((p) => p.position);
+  const issues = readinessIssues(shown);
+  const canSign = issues.length === 0 && !saving && (mismatches.length === 0 || ackReady(ack));
   const id = pl.id;
 
   const rejection = pl.status === 'rejected' || pl.events.some((e) => e.type === 'check_rejected')
@@ -36,12 +60,14 @@ export default function FollowUp({ pl, mutate, reload }) {
     mutate((cur) => api.del(`/api/pallets/${p.id}?version=${cur.version}`));
   };
   const saveItems = (palletId) => (items) => mutate((cur) => api.put(`/api/pallets/${palletId}/items`, { version: cur.version, items }));
-  const submit = () => mutate((cur) => api.post(`/api/packing-lists/${id}/submit`, { version: cur.version }), 'Signed and sent for check');
+  const submit = () => mutate((cur) => api.post(`/api/packing-lists/${id}/submit`, {
+    version: cur.version, ...(mismatches.length ? { acknowledgement: { reason: ack.reason.trim() } } : {}),
+  }), 'Signed and sent for check');
 
   return (
     <div className="workspace">
       <aside className="pallet-rail" aria-label="Pallets">
-        {pl.pallets.map((p) => (
+        {pallets.map((p) => (
           <button key={p.id} className={`rail-item ${p.id === selected?.id ? 'active' : ''}`} onClick={() => setSelectedId(p.id)}>
             <span className="rail-title">Pallet {p.position}</span>
             <span className="rail-meta">{num(p.totals.cartons)} ctn · {num(p.totals.units)} u · {p.photos.length} 📷</span>
@@ -60,8 +86,10 @@ export default function FollowUp({ pl, mutate, reload }) {
         )}
         {selected ? (
           <>
-            <PalletLabel position={selected.position} count={pl.pallets.length} totals={selected.totals} />
-            <PalletEditor key={selected.id} pl={pl} pallet={selected} onSave={saveItems(selected.id)} />
+            <PalletLabel position={selected.position} count={pl.pallets.length} totals={pallets.find((p) => p.id === selected.id).totals} />
+            <PalletEditor key={selected.id} pl={pl} pallet={selected} onSave={saveItems(selected.id)}
+              onDraftChange={(items) => setLive(items ? { palletId: selected.id, items } : null)}
+              onPendingChange={(v) => setPending((m) => ({ ...m, [selected.id]: v }))} />
             <PhotoCapture palletId={selected.id} photos={selected.photos} onChange={reload} />
             <button className="button danger-quiet" onClick={() => deletePallet(selected)}>Delete pallet {selected.position}</button>
           </>
@@ -69,15 +97,21 @@ export default function FollowUp({ pl, mutate, reload }) {
 
         <section className="review">
           <h2>Review and sign</h2>
-          {pl.pallets.map((p) => (
+          <h3>Against the order</h3>
+          <OrderCheck rows={comparison} />
+          <h3>On the pallets</h3>
+          {pallets.map((p) => (
             <div key={p.id} className="review-pallet">
-              <h3>Pallet {p.position} of {pl.pallets.length}</h3>
+              <h3>Pallet {p.position} of {pallets.length}</h3>
               <PalletTable pallet={p} compact />
             </div>
           ))}
-          <p className="grand-total">{plural(pl.totals.cartons, 'carton')} · {plural(pl.totals.units, 'unit')} on {plural(pl.pallets.length, 'pallet')}</p>
+          <p className="grand-total">{plural(totals.cartons, 'carton')} · {plural(totals.units, 'unit')} on {plural(pallets.length, 'pallet')}</p>
           {issues.length > 0 && <ul className="issues">{issues.map((s) => <li key={s}>{s}</li>)}</ul>}
-          <button className="button primary big" disabled={issues.length > 0} onClick={submit}>Sign and send for check</button>
+          {mismatches.length > 0 && issues.length === 0 && <Acknowledge rows={comparison} value={ack} onChange={setAck} />}
+          {unfinished.length > 0 && <p className="issues">Pallet {unfinished.join(', ')} has a product with missing numbers</p>}
+          {saving && unfinished.length === 0 && <p className="saving-note" role="status">Saving your changes…</p>}
+          <button className="button primary big" disabled={!canSign} onClick={submit}>Sign and send for check</button>
         </section>
       </section>
       {showOrder && <OrderModal orders={pl.orders} onClose={() => setShowOrder(false)}
