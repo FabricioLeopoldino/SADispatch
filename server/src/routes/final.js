@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { requireRole, requireUser } from '../auth/session.js';
 import { HttpError } from '../http.js';
 import { canTransition } from '../domain/workflow.js';
-import { shipToSchema } from '../domain/validation.js';
+import { shipToSchema, acknowledgementSchema } from '../domain/validation.js';
+import { orderMismatches } from '../domain/calc.js';
 import { bumpVersion, addEvent, loadPackingList, getStatus, recordShipments } from '../db/packing-lists.js';
 import { renderPalletsPdf } from '../pdf/pallets.js';
 import { renderGeneralPdf } from '../pdf/general.js';
@@ -20,8 +21,14 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
   }
 
   r.post('/:id/sign-final', requireRole('manager'), async (req, res) => {
-    const body = z.object({ version: z.number().int(), freightCarrier: z.string().trim().max(80).optional(), shipTo: shipToSchema.optional() }).parse(req.body);
-    guard(await loadPackingList(db, req.params.id), 'sign_final', req.user);
+    const body = z.object({
+      version: z.number().int(), freightCarrier: z.string().trim().max(80).optional(), shipTo: shipToSchema.optional(),
+      acknowledgement: acknowledgementSchema,
+    }).parse(req.body);
+    const before = await loadPackingList(db, req.params.id);
+    guard(before, 'sign_final', req.user);
+    const mismatches = orderMismatches(before.comparison);
+    if (mismatches.length && !body.acknowledgement) throw new HttpError(422, 'needs_acknowledgement', { products: mismatches });
     const now = clock.now();
     await db.tx(async (t) => {
       await bumpVersion(t, req.params.id, body.version);
@@ -34,7 +41,7 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
       // Loaded before it turns completed, so it carries the latest numbers from other shipments of the same orders.
       const signed = await loadPackingList(t, req.params.id);
       await t.query("update packing_lists set status = 'completed', completed_at = $2 where id = $1", [req.params.id, now]);
-      await addEvent(t, req.params.id, 'signed_final', req.user.id, { at: now });
+      await addEvent(t, req.params.id, 'signed_final', req.user.id, { at: now, mismatches, reason: mismatches.length ? body.acknowledgement.reason : null });
       await recordShipments(t, signed);
     });
     const pl = await loadPackingList(db, req.params.id);
