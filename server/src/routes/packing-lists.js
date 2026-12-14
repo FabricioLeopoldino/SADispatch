@@ -3,7 +3,7 @@ import { requireRole, requireUser } from '../auth/session.js';
 import { HttpError } from '../http.js';
 import { createPackingListSchema, patchPackingListSchema, versionSchema } from '../domain/validation.js';
 import { normalizeOrderNumber, InvalidOrderNumber, ShopifyAuthError } from '../integrations/shopify.js';
-import { bumpVersion, requireStatus, addEvent, saveSnapshot, loadPackingList, mergePos } from '../db/packing-lists.js';
+import { bumpVersion, requireStatus, addEvent, saveSnapshot, loadPackingList, mergePos, getStatus } from '../db/packing-lists.js';
 import { STATUSES } from '../domain/workflow.js';
 
 function safeMergePos(orderPos, poNumbers) {
@@ -15,7 +15,7 @@ function safeMergePos(orderPos, poNumbers) {
   }
 }
 
-export function packingListRoutes({ db, shopify, clock }) {
+export function packingListRoutes({ db, shopify, clock, storage }) {
   const r = Router();
 
   async function fetchOrders(numbers) {
@@ -42,9 +42,19 @@ export function packingListRoutes({ db, shopify, clock }) {
     return out;
   }
 
+  // One unfinished packing list per order: a second one would count the same units twice.
+  async function refuseIfInProgress(q, orderNumbers, exceptId = null) {
+    const { rows } = await q.query(
+      `select s.order_number, p.id, p.status from order_snapshots s join packing_lists p on p.id = s.packing_list_id
+        where p.status <> 'completed' and s.order_number = any($1::text[]) and ($2::uuid is null or p.id <> $2)
+        order by p.created_at limit 1`, [orderNumbers, exceptId]);
+    if (rows[0]) throw new HttpError(409, 'order_in_progress', { orderNumber: rows[0].order_number, packingListId: rows[0].id, status: rows[0].status });
+  }
+
   r.post('/', requireRole('manager'), async (req, res) => {
     const body = createPackingListSchema.parse(req.body);
     const orders = await fetchOrders(body.orderNumbers);
+    await refuseIfInProgress(db, orders.map((o) => o.orderNumber));
     const pos = safeMergePos(body.orderPos, body.poNumbers);
     const now = clock.now();
     const id = await db.tx(async (t) => {
@@ -102,6 +112,7 @@ export function packingListRoutes({ db, shopify, clock }) {
     const [order] = await fetchOrders([String(req.body.orderNumber ?? '')]);
     await db.tx(async (t) => {
       await requireStatus(t, req.params.id, ['assembling']);
+      await refuseIfInProgress(t, [order.orderNumber], req.params.id);
       await bumpVersion(t, req.params.id, version);
       await saveSnapshot(t, req.params.id, order);
       await addEvent(t, req.params.id, 'order_added', req.user.id, { at: clock.now(), orderNumber: order.orderNumber });
@@ -123,6 +134,20 @@ export function packingListRoutes({ db, shopify, clock }) {
       await addEvent(t, req.params.id, 'order_removed', req.user.id, { at: clock.now(), orderNumber: req.params.orderNumber });
     });
     res.json(await loadPackingList(db, req.params.id));
+  });
+
+  // Throws away a packing list that was never finished (for example one created by mistake). Completed ones stay.
+  r.delete('/:id', requireRole('manager'), async (req, res) => {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new HttpError(404, 'not_found');
+    const keys = (await db.query(
+      'select f.storage_key from photos f join pallets p on p.id = f.pallet_id where p.packing_list_id = $1', [req.params.id])).rows;
+    await db.tx(async (t) => {
+      const status = await getStatus(t, req.params.id);
+      if (status === 'completed') throw new HttpError(409, 'completed');
+      await t.query('delete from packing_lists where id = $1', [req.params.id]);
+    });
+    for (const k of keys) await storage?.remove(k.storage_key).catch(() => {});
+    res.status(204).end();
   });
 
   return r;
