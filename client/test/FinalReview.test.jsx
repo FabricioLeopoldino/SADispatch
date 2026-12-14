@@ -23,6 +23,7 @@ test('comparação mostra o que bate e o que falta', () => {
   render(<FinalReview pl={pl} mutate={async () => {}} />);
   expect(screen.getByText('Matches the order')).toBeInTheDocument(); // gift box 140
   expect(screen.getByText('30 short')).toBeInTheDocument(); // candle 0 of 30
+  expect(screen.getByText('1 product does not match the order. Check before signing.')).toBeInTheDocument();
 });
 
 test('manager atualiza carrier e endereço na revisão final e eles vão na assinatura', async () => {
