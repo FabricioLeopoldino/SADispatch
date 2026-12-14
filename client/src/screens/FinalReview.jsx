@@ -6,6 +6,8 @@ import PalletTable from '../components/PalletTable.jsx';
 import SignatureLine from '../components/SignatureLine.jsx';
 import PdfButton from '../components/PdfButton.jsx';
 import AddressFields, { EMPTY_ADDRESS, hasAddress } from '../components/AddressFields.jsx';
+import Acknowledge, { EMPTY_ACK, ackReady } from '../components/Acknowledge.jsx';
+import { orderMismatches } from '../../../shared/calc.js';
 
 export default function FinalReview({ pl, mutate }) {
   const [carrier, setCarrier] = useState(pl.freightCarrier ?? '');
@@ -13,11 +15,15 @@ export default function FinalReview({ pl, mutate }) {
   const missing = [!carrier.trim() && 'Freight carrier', !hasAddress(shipTo) && 'delivery address'].filter(Boolean);
   const done = pl.status === 'completed';
   const teamsSent = pl.events.filter((e) => e.type === 'teams_sent').at(-1);
-  const mismatches = pl.comparison.filter((c) => c.status !== 'ok' && c.status !== 'partial').length;
+  const [ack, setAck] = useState(EMPTY_ACK);
+  const mismatchRows = orderMismatches(pl.comparison);
+  const mismatches = mismatchRows.length;
   const toFollow = pl.comparison.reduce((s, c) => s + (c.status === 'partial' ? c.remaining : 0), 0);
   const setPartial = (value) => mutate((cur) => api.patch(`/api/packing-lists/${pl.id}`, { version: cur.version, partial: value }), value ? 'Marked as partial shipment' : 'Marked as full shipment');
 
-  const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, { version: cur.version, freightCarrier: carrier, shipTo }), 'Approved and signed');
+  const sign = () => mutate((cur) => api.post(`/api/packing-lists/${pl.id}/sign-final`, {
+    version: cur.version, freightCarrier: carrier, shipTo, ...(mismatches ? { acknowledgement: { reason: ack.reason.trim() } } : {}),
+  }), 'Approved and signed');
   const toTeams = () => mutate(() => api.post(`/api/packing-lists/${pl.id}/teams`), 'Sent to Teams');
 
   return (
@@ -62,7 +68,8 @@ export default function FinalReview({ pl, mutate }) {
             <p className="notice warn">{missing.join(' and ').replace(/^./, (c) => c.toUpperCase())} {missing.length > 1 ? 'are' : 'is'} empty. The printed packing list will show a blank.</p>
           )}
           <div className="actions">
-            <button className="button primary big" onClick={sign}>Approve and sign</button>
+            {mismatches > 0 && <Acknowledge rows={pl.comparison} value={ack} onChange={setAck} />}
+            <button className="button primary big" disabled={mismatches > 0 && !ackReady(ack)} onClick={sign}>Approve and sign</button>
           </div>
         </section>
       ) : (
