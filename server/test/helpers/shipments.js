@@ -30,7 +30,8 @@ export async function setupShipments(fulfilled = 0) {
 }
 
 // Creates a packing list for #50000, packs `units` Gift Boxes on one pallet and takes it through check and final sign-off.
-export async function shipAndComplete(t, units, body = {}) {
+export async function shipAndComplete(t, units, { reason, ...body } = {}) {
+  const acknowledgement = reason ? { reason } : undefined;
   const create = await t.manager.post('/api/packing-lists').send({ orderNumbers: ['50000'], customerName: 'Sherridon', ...body });
   const id = create.body.id;
   const get = async () => (await t.manager.get(`/api/packing-lists/${id}`)).body;
@@ -41,11 +42,11 @@ export async function shipAndComplete(t, units, body = {}) {
   await t.assistant.put(`/api/pallets/${palletId}/items`).send({ version: pl.version, items: giftBoxes(units) });
   await t.assistant.post(`/api/pallets/${palletId}/photos`).attach('photo', jpeg(id), { filename: 'p.jpg', contentType: 'image/jpeg' });
   pl = await get();
-  await t.assistant.post(`/api/packing-lists/${id}/submit`).send({ version: pl.version });
+  await t.assistant.post(`/api/packing-lists/${id}/submit`).send({ version: pl.version, acknowledgement });
   pl = await get();
   await t.checker.put(`/api/packing-lists/${id}/checks`).send({ version: pl.version, checks: pl.pallets[0].items.map((i) => ({ palletItemId: i.id, status: 'ok' })) });
   pl = await get();
   await t.checker.post(`/api/packing-lists/${id}/approve-check`).send({ version: pl.version });
   pl = await get();
-  return t.manager.post(`/api/packing-lists/${id}/sign-final`).send({ version: pl.version });
+  return t.manager.post(`/api/packing-lists/${id}/sign-final`).send({ version: pl.version, acknowledgement });
 }
