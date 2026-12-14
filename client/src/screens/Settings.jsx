@@ -35,12 +35,12 @@ export default function Settings() {
   }
 
   async function resetPin(u) {
-    const pin = window.prompt(`New 4-digit PIN for ${u.name}`);
-    if (pin && /^\d{4}$/.test(pin)) await patch(u, { pin }, `PIN changed for ${u.name}`);
-    else if (pin) setMessage('PINs are exactly 4 digits');
+    const pin = window.prompt(`New 6-digit PIN for ${u.name}`);
+    if (pin && /^\d{6}$/.test(pin)) await patch(u, { pin }, `PIN changed for ${u.name}`);
+    else if (pin) setMessage('PINs are exactly 6 digits');
   }
 
-  const valid = form.name.trim() && /^\d{4}$/.test(form.pin);
+  const valid = form.name.trim() && /^\d{6}$/.test(form.pin);
   return (
     <main className="page">
       <h1>People and PINs</h1>
@@ -56,7 +56,10 @@ export default function Settings() {
                   {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </td>
-              <td>{!u.active ? 'Inactive' : u.locked ? 'Locked' : 'Active'}</td>
+              <td>
+                {!u.active ? 'Inactive' : u.locked ? 'Locked' : 'Active'}
+                {u.active && u.pinLength === 4 && <span className="pill pill-warn pin-old">Old 4-digit PIN — change it</span>}
+              </td>
               <td className="row-actions">
                 {u.locked && <button className="button quiet" onClick={() => patch(u, { unlock: true }, `${u.name} unlocked`)}>Unlock</button>}
                 <button className="button quiet" onClick={() => resetPin(u)}>Change PIN</button>
@@ -77,8 +80,8 @@ export default function Settings() {
             {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
-        <label className="field"><span>4-digit PIN</span>
-          <input inputMode="numeric" maxLength={4} value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })} />
+        <label className="field"><span>6-digit PIN</span>
+          <input inputMode="numeric" maxLength={6} value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })} />
         </label>
         <button className="button primary" type="submit" disabled={!valid}>Add person</button>
       </form>
