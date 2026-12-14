@@ -1,4 +1,5 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { api } from '../api.js';
 import { usePackingList } from '../usePackingList.js';
 import { STATUS_LABEL } from '../format.js';
 import FollowUp from './FollowUp.jsx';
@@ -13,6 +14,7 @@ const can = (user, roles) => user.role === 'admin' || roles.includes(user.role);
 export default function PackingListPage({ user, archive = false }) {
   const { id } = useParams();
   const { pl, notice, mutate, reload } = usePackingList(id);
+  const navigate = useNavigate();
   if (!pl) return <main className="page">{notice ? <p className="notice error">{notice}</p> : <p className="muted">Loading…</p>}</main>;
 
   const props = { pl, mutate, reload, user };
@@ -34,6 +36,15 @@ export default function PackingListPage({ user, archive = false }) {
       </header>
       {notice && <p className="notice" role="status">{notice}</p>}
       {body}
+      {pl.status !== 'completed' && !archive && can(user, ['manager']) && (
+        <p className="pl-delete">
+          <button className="button danger-quiet" onClick={async () => {
+            if (!window.confirm(`Delete this packing list for order ${pl.orderNumbers.map((o) => `#${o}`).join(', ')}? Its pallets and photos are removed.`)) return;
+            const done = await mutate(async () => { await api.del(`/api/packing-lists/${pl.id}`); return { deleted: true }; });
+            if (done) navigate('/');
+          }}>Delete this packing list</button>
+        </p>
+      )}
     </main>
   );
 }
