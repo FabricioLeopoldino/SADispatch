@@ -12,7 +12,7 @@ test('lista de usuários do login mostra só nome', async () => {
   const { app } = await makeTestApp();
   const res = await request(app).get('/api/auth/users');
   expect(res.body.map((u) => u.name).sort()).toEqual(['Fab', 'Guilherme', 'Jack', 'Pamela']);
-  expect(res.body[0]).toEqual({ id: expect.any(String), name: expect.any(String) });
+  expect(res.body[0]).toEqual({ id: expect.any(String), name: expect.any(String), pinLength: 4 });
 });
 
 test.each(['123', '12345', 'abcd'])('PIN %s é 400', async (pin) => {
