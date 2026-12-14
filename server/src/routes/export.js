@@ -43,7 +43,8 @@ export function exportRoutes({ db, clock, storage }) {
     res.json({ ok: true, exportedAt: now.toISOString() });
   });
 
-  // Removes photos and details from the app after a verified export. Files in SharePoint stay.
+  // Removes photos and details from the app after a verified export. Files in SharePoint stay;
+  // photos kept in the database are deleted too, since freeing that space is the point.
   r.delete('/:id/data', managers, async (req, res) => {
     const pl = await completedPl(req.params.id);
     if (!pl.exportedAt) throw new HttpError(409, 'not_exported');
@@ -58,6 +59,9 @@ export function exportRoutes({ db, clock, storage }) {
       await t.query('delete from order_snapshots where packing_list_id = $1', [pl.id]);
       await addEvent(t, pl.id, 'purged', req.user.id, { at: clock.now(), totals: pl.totals });
     });
+    if (storage?.kind === 'db') {
+      for (const photo of pl.pallets.flatMap((p) => p.photos)) await storage.remove(photo.storageKey).catch(() => {});
+    }
     res.json(await loadPackingList(db, req.params.id));
   });
 
