@@ -4,6 +4,7 @@ import { requireRole } from '../auth/session.js';
 import { HttpError } from '../http.js';
 import { addEvent, loadPackingList } from '../db/packing-lists.js';
 import { buildExport } from '../export/export.js';
+import { openBalances } from './balances.js';
 
 export function exportRoutes({ db, clock, storage }) {
   const r = Router();
@@ -46,6 +47,9 @@ export function exportRoutes({ db, clock, storage }) {
   r.delete('/:id/data', managers, async (req, res) => {
     const pl = await completedPl(req.params.id);
     if (!pl.exportedAt) throw new HttpError(409, 'not_exported');
+    // The details of an order with units still to follow are needed for the balance and the next shipment.
+    const open = (await openBalances(db)).filter((b) => pl.orderNumbers.includes(b.orderNumber)).map((b) => b.orderNumber);
+    if (open.length) throw new HttpError(409, 'balance_open', { orders: open });
     await db.tx(async (t) => {
       await t.query('update packing_lists set archived_orders = $2, archived_pallet_count = $3, purged_at = $4, purged_by = $5 where id = $1',
         [pl.id, pl.orderNumbers, pl.pallets.length, clock.now(), req.user.id]);
