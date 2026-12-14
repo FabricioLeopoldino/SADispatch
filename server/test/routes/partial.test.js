@@ -31,12 +31,14 @@ test('envio feito por fora do sistema e marcado no Shopify também é descontado
   expect(res.body.orders[0].lines[0]).toMatchObject({ shippedBefore: 2500, shopifyFulfilled: 2500, dispatchShipped: 0 });
 });
 
-test('packing list reaberto deixa de contar como enviado', async () => {
+test('packing list reaberto volta a estar em andamento: deixa de contar como enviado e segura o pedido', async () => {
   const t = await setup(0);
   const first = await shipAndComplete(t, 2500, { partial: true });
   await t.manager.post(`/api/packing-lists/${first.body.id}/reopen`).send({ reason: 'wrong pallet' });
+  expect((await t.manager.get('/api/balances')).body).toEqual([]);
   const second = await t.manager.post('/api/packing-lists').send({ orderNumbers: ['50000'], customerName: 'Sherridon' });
-  expect(second.body.orders[0].lines[0].shippedBefore).toBe(0);
+  expect(second.status).toBe(409);
+  expect(second.body).toMatchObject({ error: 'order_in_progress', packingListId: first.body.id });
 });
 
 test('manager pode marcar ou desmarcar envio parcial depois de criar', async () => {
