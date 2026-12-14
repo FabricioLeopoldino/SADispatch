@@ -24,7 +24,7 @@ function evaluate(d) {
   return errors.length ? { errors } : { item };
 }
 
-export default function PalletEditor({ pl, pallet, onSave, saveDelay = 800, readOnly = false }) {
+export default function PalletEditor({ pl, pallet, onSave, onDraftChange, onPendingChange, saveDelay = 800, readOnly = false }) {
   const draftKey = `draft:${pallet.id}`;
   const [drafts, setDrafts] = useState(() => {
     try {
@@ -37,22 +37,38 @@ export default function PalletEditor({ pl, pallet, onSave, saveDelay = 800, read
     ({ productName, displayName, fullCartons, unitsPerCarton, partials }))));
 
   const evaluated = drafts.map(evaluate);
+  const pending = useRef(null); // items typed but not saved yet
+  const save = async (items, json) => {
+    pending.current = null;
+    lastSaved.current = json;
+    const ok = await onSave(items);
+    if (ok !== false) {
+      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+    }
+    onPendingChange?.(pending.current !== null && 'saving');
+  };
 
   useEffect(() => {
     try { localStorage.setItem(draftKey, JSON.stringify(drafts)); } catch { /* ignore */ }
-    if (readOnly || evaluated.some((e) => !e.item)) return undefined;
+    const valid = evaluated.every((e) => e.item);
+    // The pallet header and the review show what is typed now, not what the server had a moment ago.
+    onDraftChange?.(valid ? evaluated.map((e) => e.item) : null);
+    if (readOnly) return undefined;
+    if (!valid) { onPendingChange?.('unfinished'); return undefined; }
     const items = evaluated.map((e) => e.item);
     const json = JSON.stringify(items);
-    if (json === lastSaved.current) return undefined;
-    const timer = setTimeout(async () => {
-      lastSaved.current = json;
-      const ok = await onSave(items);
-      if (ok !== false) {
-        try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
-      }
-    }, saveDelay);
+    if (json === lastSaved.current) { pending.current = null; onPendingChange?.(false); return undefined; }
+    pending.current = { items, json };
+    onPendingChange?.('saving');
+    const timer = setTimeout(() => save(items, json), saveDelay);
     return () => clearTimeout(timer);
   }, [drafts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leaving this pallet before the save timer fires still saves what was typed.
+  useEffect(() => () => {
+    if (pending.current) save(pending.current.items, pending.current.json);
+    onDraftChange?.(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ordered vs packed for each product, counting the other pallets too.
   const ordered = useMemo(() => {
@@ -69,7 +85,8 @@ export default function PalletEditor({ pl, pallet, onSave, saveDelay = 800, read
   }, [pl.pallets, pallet.id]);
 
   const update = (i, patch) => setDrafts((ds) => ds.map((d, k) => (k === i ? { ...d, ...patch } : d)));
-  const products = Object.keys(ordered);
+  // A product appears once per pallet: to pack more of it, change its cartons.
+  const products = Object.keys(ordered).filter((p) => !drafts.some((d) => d.productName === p));
 
   return (
     <div className="pallet-editor">
