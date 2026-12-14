@@ -28,14 +28,16 @@ export default function Login({ onLogin }) {
     }
   }
 
+  const digits = user?.pinLength ?? 4;
+
   function press(k) {
     if (busy) return;
     if (k === 'clear') return setPin('');
     if (k === 'back') return setPin((p) => p.slice(0, -1));
-    const next = (pin + k).slice(0, 4);
+    const next = (pin + k).slice(0, digits);
     setPin(next);
     setMessage('');
-    if (next.length === 4) submit(next);
+    if (next.length === digits) submit(next);
   }
 
   return (
@@ -52,8 +54,8 @@ export default function Login({ onLogin }) {
       ) : (
         <section className="pin-panel">
           <h1>Hi {user.name}, enter your PIN</h1>
-          <div className="pin-dots" data-testid="pin-dots" data-filled={pin.length} aria-label={`${pin.length} of 4 digits entered`}>
-            {[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}
+          <div className="pin-dots" data-testid="pin-dots" data-filled={pin.length} aria-label={`${pin.length} of ${digits} digits entered`}>
+            {Array.from({ length: digits }, (_, i) => i).map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}
           </div>
           {message && <p className="notice error" role="alert">{message}</p>}
           <div className="keypad">
