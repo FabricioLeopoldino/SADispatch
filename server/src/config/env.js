@@ -18,7 +18,8 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   BOOTSTRAP_ADMIN_NAME: z.string().optional(),
   BOOTSTRAP_ADMIN_PIN: z.string().optional(),
-  LOCAL_STORAGE_DIR: z.string().default('uploads'),
+  LOCAL_STORAGE_DIR: z.string().optional(),
+  ALLOWED_IPS: z.string().optional(),
 });
 
 export function loadEnv(source = process.env) {
