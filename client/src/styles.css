@@ -187,7 +187,7 @@ a { color: var(--moss); }
 .facts dt { font-size: .85rem; color: var(--muted); font-weight: 700; }
 .facts dd { margin: 0; font-weight: 700; }
 .signature { margin: .35rem 0; }
-.signature.signed::before { content: '✓ '; color: var(--sage); font-weight: 700; }
+.signature.signed > p:first-child::before { content: '✓ '; color: var(--sage); font-weight: 700; }
 .timeline { padding-left: 1.25rem; }
 .timeline li { margin: .35rem 0; }
 .archive { margin-top: 2rem; padding: 1rem 1.25rem; border: 1.5px solid var(--line); border-radius: var(--radius); }
@@ -256,3 +256,27 @@ html, body { overflow-x: hidden; }
 .muted.small { padding: 0; }
 .shipments-of-order { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; margin-top: .3rem; font-size: .95rem; }
 .button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* Order check: what the order needs vs what the pallets hold */
+.order-check { margin: 1.25rem 0; }
+.order-check-head { border-radius: var(--radius); padding: .9rem 1.1rem; margin-bottom: .75rem; border-left: 6px solid; }
+.order-check-head.ok { background: var(--ok-bg); border-color: var(--sage); color: var(--moss); }
+.order-check-head.warn { background: var(--amber-bg); border-color: var(--amber); color: #6B4A12; }
+.order-check-title { font-weight: 700; font-size: 1.1rem; }
+.order-check-totals { font-size: .9rem; }
+.order-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.order-check-row { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem 1rem; }
+.order-check-row.tone-warn, .order-check-row.tone-error { border-color: var(--amber); }
+.order-check-name { display: flex; justify-content: space-between; gap: .75rem; align-items: center; font-weight: 700; }
+.order-check-bar { height: 8px; background: var(--stone); border-radius: 4px; margin: .5rem 0; overflow: hidden; }
+.order-check-bar span { display: block; height: 100%; background: var(--sage); }
+.tone-warn .order-check-bar span { background: var(--amber); }
+.tone-info .order-check-bar span { background: #4A7BA6; }
+.order-check-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; gap: .5rem; }
+.order-check-nums dt { font-size: .8rem; color: var(--muted); }
+.order-check-nums dd { margin: 0; font-weight: 700; }
+.acknowledge { border: 2px solid var(--amber); border-radius: var(--radius); padding: .75rem 1rem 1rem; margin: 1rem 0; background: var(--amber-bg); }
+.acknowledge legend { font-weight: 700; color: #6B4A12; padding: 0 .4rem; }
+.acknowledge textarea { width: 100%; font: inherit; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 8px; }
+.signature-note { color: #6B4A12; font-size: .9rem; margin-left: 1.4rem; }
+.saving-note { color: var(--muted); font-size: .9rem; }
