@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, describeError, ApiError } from '../api.js';
+import { shrinkPhoto } from '../shrinkPhoto.js';
 
 export const MAX_PHOTOS = 5;
 
@@ -33,7 +34,7 @@ export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 
     setFailed(null);
     setStatus('Uploading photo…');
     try {
-      await uploadWithRetry(palletId, file, 3, retryDelay);
+      await uploadWithRetry(palletId, await shrinkPhoto(file), 3, retryDelay);
       setStatus('Photo saved');
       onChange();
     } catch (err) {
