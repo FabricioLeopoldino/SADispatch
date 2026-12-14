@@ -13,6 +13,7 @@ import { historyRoutes } from './routes/history.js';
 import { balanceRoutes } from './routes/balances.js';
 import { exportRoutes } from './routes/export.js';
 import { orderRoutes } from './routes/orders.js';
+import { networkGuard } from './network.js';
 
 function multerErrors(err, _req, res, next) {
   if (err?.name === 'MulterError') return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 422).json({ error: 'upload_error', code: err.code });
@@ -30,6 +31,13 @@ export function createApp(deps = {}) {
 
   // Never touches the database: an uptime monitor hits this every few minutes.
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+  const guard = networkGuard(deps.allowedIps ?? []);
+  // Shows the IP the server sees, so the allow-list can be checked before it is switched on.
+  app.get('/api/network', (req, res) => res.json({
+    ip: String(req.ip ?? '').replace(/^::ffff:/, ''), restricted: (deps.allowedIps ?? []).length > 0, allowed: guard.isAllowed(req),
+  }));
+  app.use(guard.middleware);
 
   if (ctx.db) {
     app.use('/api', sessionMiddleware(ctx));
