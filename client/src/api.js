@@ -58,6 +58,7 @@ export function describeError(err) {
     case 'teams_not_configured': return 'Teams is not set up yet';
     case 'checksum_mismatch': return 'The downloaded file does not match. Download it again.';
     case 'not_exported': return 'Download and verify the export first';
+    case 'balance_open': return `Order ${b.orders.join(', ')} still has units to follow. Finish or close the balance first.`;
     case 'wrong_status': return 'This packing list moved to another step. Reloaded.';
     case 'forbidden': return 'Your role cannot do this';
     case 'invalid_items': return b.items.map((i) => i.errors.join('. ')).join(' · ');
