@@ -25,7 +25,9 @@ export function createApp(deps = {}) {
   const clock = deps.clock ?? { now: () => new Date() };
   const ctx = { ...deps, clock };
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // On Render a request passes visitor → Cloudflare → Render load balancer → this app, so the visitor's IP
+  // is 3 hops back in X-Forwarded-For. Anything further left was written by the visitor and is not trusted.
+  app.set('trust proxy', 3);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
