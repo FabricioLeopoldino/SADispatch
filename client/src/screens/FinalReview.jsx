@@ -37,7 +37,7 @@ export default function FinalReview({ pl, mutate }) {
         </label>
       )}
       {pl.partial && toFollow > 0 && <p className="notice info">Partial shipment — {num(toFollow)} units to follow in a later shipment.</p>}
-      {mismatches > 0 && <p className="notice warn">{mismatches} product{mismatches === 1 ? '' : 's'} do not match the order. Check before signing.</p>}
+      {mismatches > 0 && <p className="notice warn">{mismatches === 1 ? '1 product does not' : `${mismatches} products do not`} match the order. Check before signing.</p>}
       <ComparisonTable rows={pl.comparison} />
 
       <h2>Pallets</h2>
