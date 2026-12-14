@@ -160,9 +160,16 @@ export async function loadPackingList(q, id) {
   const lastOf = (type) => {
     const i = events.findLastIndex((x) => x.type === type);
     const e = events[i];
-    return e ? { userId: e.userId, name: e.userName, at: e.at, index: i } : null;
+    return e ? {
+      userId: e.userId, name: e.userName, at: e.at, index: i,
+      mismatches: e.data?.mismatches ?? [], reason: e.data?.reason ?? null,
+    } : null;
   };
-  const valid = (s) => (s && s.index > reopenIndex ? { userId: s.userId, name: s.name, at: s.at } : null);
+  const valid = (s) => {
+    if (!s || s.index <= reopenIndex) return null;
+    const { index, ...signature } = s;
+    return signature;
+  };
 
   const checkRows = (await q.query('select * from line_checks where packing_list_id = $1', [id])).rows;
   const round = events.filter((e) => e.type === 'submitted_for_check').length;
