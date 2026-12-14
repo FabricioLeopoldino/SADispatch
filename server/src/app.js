@@ -36,6 +36,10 @@ export function createApp(deps = {}) {
   // Shows the IP the server sees, so the allow-list can be checked before it is switched on.
   app.get('/api/network', (req, res) => res.json({
     ip: String(req.ip ?? '').replace(/^::ffff:/, ''), restricted: (deps.allowedIps ?? []).length > 0, allowed: guard.isAllowed(req),
+    headers: req.query.debug === '1' ? {
+      forwardedFor: req.get('x-forwarded-for') ?? null, cfConnectingIp: req.get('cf-connecting-ip') ?? null,
+      trueClientIp: req.get('true-client-ip') ?? null, realIp: req.get('x-real-ip') ?? null,
+    } : undefined,
   }));
   app.use(guard.middleware);
 
