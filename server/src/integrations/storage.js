@@ -16,6 +16,7 @@ export function createLocalStorage(dir) {
     return full;
   };
   return {
+    kind: 'local',
     async put(key, buffer) {
       const full = resolve(key);
       await mkdir(path.dirname(full), { recursive: true });
@@ -24,6 +25,28 @@ export function createLocalStorage(dir) {
     },
     get: (key) => readFile(resolve(key)),
     remove: (key) => rm(resolve(key), { force: true }),
+  };
+}
+
+// Keeps files in Postgres (table stored_files). Used when SharePoint is not set up: the host's disk is temporary.
+export function createDbStorage(db) {
+  return {
+    kind: 'db',
+    async put(key, buffer, contentType) {
+      await db.query(
+        `insert into stored_files (key, content, content_type, bytes) values ($1, $2, $3, $4)
+         on conflict (key) do update set content = excluded.content, content_type = excluded.content_type, bytes = excluded.bytes, created_at = now()`,
+        [key, buffer, contentType ?? null, buffer.length]);
+      return { key, webUrl: null };
+    },
+    async get(key) {
+      const { rows } = await db.query('select content from stored_files where key = $1', [key]);
+      if (!rows[0]) throw new Error(`File not found: ${key}`);
+      return Buffer.from(rows[0].content);
+    },
+    async remove(key) {
+      await db.query('delete from stored_files where key = $1', [key]);
+    },
   };
 }
 
