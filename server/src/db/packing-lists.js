@@ -51,6 +51,15 @@ async function shippedBySaDispatch(q, packingListId, orderNumber, productName) {
 // On final sign-off, records what this packing list sends of each order line. Packed units of a product
 // go to the oldest order first, up to what that order still has to send; any extra goes to the last order.
 export async function recordShipments(q, pl) {
+  // Freeze what other lists had sent at the moment of signing, so this list's history never changes.
+  for (const o of pl.orders) {
+    for (const l of o.lines) {
+      await q.query(
+        `update order_lines l set dispatch_shipped = $4 from order_snapshots s
+          where s.id = l.snapshot_id and s.packing_list_id = $1 and s.order_number = $2 and l.product_name = $3`,
+        [pl.id, o.orderNumber, l.productName, l.dispatchShipped]);
+    }
+  }
   await q.query('delete from shipments where packing_list_id = $1', [pl.id]);
   const packed = new Map(pl.comparison.map((c) => [c.productName, c.packed]));
   const byProduct = new Map();
@@ -92,6 +101,14 @@ export async function loadPackingList(q, id) {
   const lines = (await q.query(
     `select l.* from order_lines l join order_snapshots s on s.id = l.snapshot_id
       where s.packing_list_id = $1 order by l.created_at, l.id`, [id])).rows;
+  // Until it is signed, a packing list sees what other lists of the same order sent since it was created.
+  // Once completed, it keeps the numbers it was signed with.
+  if (pl.status !== 'completed') {
+    for (const l of lines) {
+      const s = snaps.find((x) => x.id === l.snapshot_id);
+      l.dispatch_shipped = await shippedBySaDispatch(q, id, s.order_number, l.product_name);
+    }
+  }
   const orders = snaps.map((s) => ({
     orderNumber: s.order_number,
     company: s.raw?.company ?? '',
@@ -138,13 +155,14 @@ export async function loadPackingList(q, id) {
       where e.packing_list_id = $1 order by e.seq`, [id])).rows.map((e) => ({
     type: e.type, userId: e.user_id, userName: e.user_name, data: e.data, at: iso(e.created_at),
   }));
+  // A signature only counts if it came after the latest reopen (by event order, not clock time).
+  const reopenIndex = events.findLastIndex((e) => e.type === 'reopened');
   const lastOf = (type) => {
-    const e = events.filter((x) => x.type === type).at(-1);
-    return e ? { userId: e.userId, name: e.userName, at: e.at } : null;
+    const i = events.findLastIndex((x) => x.type === type);
+    const e = events[i];
+    return e ? { userId: e.userId, name: e.userName, at: e.at, index: i } : null;
   };
-  // A signature is only valid if it happened after the latest reopen.
-  const reopenAt = events.filter((e) => e.type === 'reopened').at(-1)?.at;
-  const valid = (s) => (s && (!reopenAt || s.at > reopenAt) ? s : null);
+  const valid = (s) => (s && s.index > reopenIndex ? { userId: s.userId, name: s.name, at: s.at } : null);
 
   const checkRows = (await q.query('select * from line_checks where packing_list_id = $1', [id])).rows;
   const round = events.filter((e) => e.type === 'submitted_for_check').length;
@@ -203,8 +221,8 @@ export async function getSetting(q, key, fallback) {
 async function shipmentsOfOrder(q, pl, orderNumbers) {
   if (orderNumbers.length === 0) return [];
   const { rows } = await q.query(
-    `select distinct p.id, p.completed_at, p.partial from packing_lists p join order_snapshots s on s.packing_list_id = p.id
-      where p.status = 'completed' and s.order_number = any($1::text[]) order by p.completed_at`, [orderNumbers]);
+    `select distinct p.id, p.completed_at, p.created_at, p.partial from packing_lists p join order_snapshots s on s.packing_list_id = p.id
+      where p.status = 'completed' and s.order_number = any($1::text[]) order by p.completed_at, p.created_at`, [orderNumbers]);
   const list = rows.map((r) => ({ id: r.id, completedAt: iso(r.completed_at), partial: r.partial }));
   if (!list.some((s) => s.id === pl.id)) list.push({ id: pl.id, completedAt: null, partial: Boolean(pl.partial) });
   if (list.length <= 1) return [];
