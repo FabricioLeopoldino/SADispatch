@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, describeError } from '../api.js';
 import OrderModal from '../components/OrderModal.jsx';
 import AddressFields, { EMPTY_ADDRESS } from '../components/AddressFields.jsx';
@@ -18,6 +18,7 @@ export default function NewPackingList() {
   const [shipTo, setShipTo] = useState({ ...EMPTY_ADDRESS, ...(prefill?.shipTo ?? {}) });
   const [partial, setPartial] = useState(Boolean(prefill));
   const [error, setError] = useState('');
+  const [openListId, setOpenListId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(null);
 
@@ -60,6 +61,7 @@ export default function NewPackingList() {
       navigate(`/packing-lists/${pl.id}`);
     } catch (err) {
       setError(describeError(err));
+      setOpenListId(err?.body?.error === 'order_in_progress' ? err.body.packingListId : null);
       setBusy(false);
     }
   }
@@ -80,7 +82,7 @@ export default function NewPackingList() {
           <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required aria-required="true" />
         </label>
       </div>
-      {error && <p className="notice error" role="alert">{error}</p>}
+      {error && <p className="notice error" role="alert">{error}{openListId && <> <Link to={`/packing-lists/${openListId}`}>Open it</Link></>}</p>}
 
       {orders.length > 0 && (
         <ul className="order-list">
