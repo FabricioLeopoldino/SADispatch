@@ -3,9 +3,9 @@ import { makeTestApp } from './helpers/app.js';
 test('admin cria usuário e pin_hash não aparece', async () => {
   const { as } = await makeTestApp();
   const admin = await as('admin');
-  const res = await admin.post('/api/users').send({ name: 'Mia', role: 'assistant', pin: '5555' });
+  const res = await admin.post('/api/users').send({ name: 'Mia', role: 'assistant', pin: '555555' });
   expect(res.status).toBe(201);
-  expect(res.body).toEqual({ id: expect.any(String), name: 'Mia', role: 'assistant', active: true, locked: false });
+  expect(res.body).toEqual({ id: expect.any(String), name: 'Mia', role: 'assistant', active: true, locked: false, pinLength: 6 });
   const list = await admin.get('/api/users');
   expect(JSON.stringify(list.body)).not.toContain('pin_hash');
   expect(JSON.stringify(list.body)).not.toContain('$2');
@@ -32,5 +32,5 @@ test('sem login é 401', async () => {
 test('nome repetido é 409', async () => {
   const { as } = await makeTestApp();
   const admin = await as('admin');
-  expect((await admin.post('/api/users').send({ name: 'Jack', role: 'assistant', pin: '5555' })).status).toBe(409);
+  expect((await admin.post('/api/users').send({ name: 'Jack', role: 'assistant', pin: '555555' })).status).toBe(409);
 });
