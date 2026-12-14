@@ -10,8 +10,8 @@ export function authRoutes({ db, clock }) {
   const r = Router();
 
   r.get('/users', async (_req, res) => {
-    const { rows } = await db.query('select id, name from users where active order by name');
-    res.json(rows);
+    const { rows } = await db.query('select id, name, pin_length from users where active order by name');
+    res.json(rows.map((u) => ({ id: u.id, name: u.name, pinLength: u.pin_length })));
   });
 
   r.post('/login', async (req, res) => {
