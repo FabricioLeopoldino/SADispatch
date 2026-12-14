@@ -2,15 +2,17 @@ import bcrypt from 'bcryptjs';
 
 export const MAX_ATTEMPTS = 5;
 export const LOCK_MS = 15 * 60 * 1000;
-export const PIN_RE = /^\d{4}$/;
+// Logging in accepts the old 4-digit PINs; every PIN set from now on has 6 digits.
+export const PIN_RE = /^(\d{4}|\d{6})$/;
+export const NEW_PIN_RE = /^\d{6}$/;
 
 const COST = process.env.NODE_ENV === 'test' ? 4 : 10;
 export const hashPin = (pin) => bcrypt.hash(pin, COST);
 
 export async function createUser(db, { name, role, pin }) {
   const { rows } = await db.query(
-    'insert into users (name, role, pin_hash) values ($1, $2, $3) returning id, name, role, active',
-    [name, role, await hashPin(pin)],
+    'insert into users (name, role, pin_hash, pin_length) values ($1, $2, $3, $4) returning id, name, role, active',
+    [name, role, await hashPin(pin), pin.length],
   );
   return rows[0];
 }
