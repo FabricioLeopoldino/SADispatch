@@ -72,6 +72,13 @@ export function compareWithOrders(pallets, orderLines, { partial = false } = {})
   });
 }
 
+// Products that do not match what is still to send. A declared partial shipment's shortfall is expected, so it is left out.
+export function orderMismatches(comparison) {
+  return comparison
+    .filter((c) => c.status === 'short' || c.status === 'over' || c.status === 'not_in_order')
+    .map(({ productName, toSend, packed, diff, status }) => ({ productName, toSend, packed, diff, status }));
+}
+
 const isWhole = (n, min) => Number.isInteger(n) && n >= min;
 
 export function validateItem(item) {
