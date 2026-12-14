@@ -36,6 +36,8 @@ export const api = {
 };
 
 // Human sentence for a server error, in the app's voice.
+const STATUS = { assembling: 'Building pallets', checking: 'Waiting for check', rejected: 'Sent back for fixes', final_review: 'Waiting for final review' };
+
 export function describeError(err) {
   const b = err?.body ?? {};
   switch (b.error) {
@@ -60,6 +62,8 @@ export function describeError(err) {
     case 'not_exported': return 'Download and verify the export first';
     case 'needs_acknowledgement': return 'This does not match the order. Tick the box and say why before signing.';
     case 'duplicate_product': return `${b.productName} is already on this pallet. Change its cartons instead of adding it again.`;
+    case 'order_in_progress': return `Order #${b.orderNumber} already has a packing list in progress (${STATUS[b.status] ?? b.status}). Finish it or delete it first.`;
+    case 'completed': return 'A completed packing list cannot be deleted';
     case 'balance_open': return `Order ${b.orders.join(', ')} still has units to follow. Finish or close the balance first.`;
     case 'wrong_status': return 'This packing list moved to another step. Reloaded.';
     case 'forbidden': return 'Your role cannot do this';
