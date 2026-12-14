@@ -39,3 +39,6 @@ export const itemSchema = z.object({
   unitsPerCarton: z.number(),
   partials: z.array(z.number()).max(50).default([]),
 });
+
+// A reason the signer gives for sending something that does not match the order.
+export const acknowledgementSchema = z.object({ reason: z.string().trim().min(3).max(500) }).optional();
