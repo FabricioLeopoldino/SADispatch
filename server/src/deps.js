@@ -1,6 +1,6 @@
 import { ConfidentialClientApplication } from '@azure/msal-node';
 import { createShopify } from './integrations/shopify.js';
-import { createLocalStorage, createSharePointStorage } from './integrations/storage.js';
+import { createLocalStorage, createSharePointStorage, createDbStorage } from './integrations/storage.js';
 import { createTeams } from './integrations/teams.js';
 
 // App-only Microsoft Graph token (client credentials). Permission: Sites.Selected on one site.
@@ -28,8 +28,10 @@ export function buildDeps(env, { db, clock } = {}) {
       driveId: env.SHAREPOINT_DRIVE_ID,
       getToken: graphTokenProvider({ tenantId: env.GRAPH_TENANT_ID, clientId: env.GRAPH_CLIENT_ID, clientSecret: env.GRAPH_CLIENT_SECRET }),
     });
+  } else if (env.LOCAL_STORAGE_DIR) {
+    deps.storage = createLocalStorage(env.LOCAL_STORAGE_DIR);
   } else {
-    deps.storage = createLocalStorage(env.LOCAL_STORAGE_DIR ?? 'uploads');
+    deps.storage = createDbStorage(db);
   }
   if (env.TEAMS_WEBHOOK_URL) deps.teams = createTeams({ webhookUrl: env.TEAMS_WEBHOOK_URL });
   return deps;
