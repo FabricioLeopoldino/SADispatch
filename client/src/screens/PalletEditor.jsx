@@ -73,7 +73,8 @@ export default function PalletEditor({ pl, pallet, onSave, onDraftChange, onPend
   // Ordered vs packed for each product, counting the other pallets too.
   const ordered = useMemo(() => {
     const m = {};
-    for (const o of pl.orders) for (const l of o.lines) m[l.productName] = (m[l.productName] ?? 0) + l.quantity;
+    // What this shipment still has to send: ordered minus what earlier shipments already sent.
+    for (const o of pl.orders) for (const l of o.lines) m[l.productName] = (m[l.productName] ?? 0) + l.quantity - Math.min(l.quantity, l.shippedBefore ?? 0);
     return m;
   }, [pl.orders]);
   const packedElsewhere = useMemo(() => {
