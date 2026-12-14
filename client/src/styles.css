@@ -281,3 +281,4 @@ html, body { overflow-x: hidden; }
 .signature-note { color: #6B4A12; font-size: .9rem; margin-left: 1.4rem; }
 .saving-note { color: var(--muted); font-size: .9rem; }
 .pl-delete { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.pin-old { margin-left: .5rem; }
