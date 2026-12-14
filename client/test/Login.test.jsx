@@ -40,3 +40,19 @@ test('usuário bloqueado vê quando libera', async () => {
   for (const d of ['1', '2', '3', '4']) await userEvent.click(screen.getByRole('button', { name: d }));
   expect(await screen.findByText(/Locked until 10:15\. Ask a manager to unlock\./)).toBeInTheDocument();
 });
+
+test('quem tem PIN de 6 dígitos: só envia depois do sexto dígito', async () => {
+  const onLogin = vi.fn();
+  const calls = mockApi({
+    'GET /api/auth/users': () => [200, [{ id: 'u3', name: 'Ana', pinLength: 6 }]],
+    'POST /api/auth/login': () => [200, { id: 'u3', name: 'Ana', role: 'assistant' }],
+  });
+  render(<Login onLogin={onLogin} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Ana' }));
+  for (const d of ['1', '2', '3', '4']) await userEvent.click(screen.getByRole('button', { name: d }));
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  expect(screen.getByTestId('pin-dots').querySelectorAll('span')).toHaveLength(6);
+  for (const d of ['5', '6']) await userEvent.click(screen.getByRole('button', { name: d }));
+  await waitFor(() => expect(onLogin).toHaveBeenCalled());
+  expect(calls.find((c) => c.method === 'POST').body).toEqual({ userId: 'u3', pin: '123456' });
+});
