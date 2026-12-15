@@ -196,6 +196,7 @@ export async function loadPackingList(q, id) {
     pallets,
     totals: grandTotals(pallets),
     partial: Boolean(pl.partial),
+    unitType: pl.unit_type ?? 'pallet',
     shipmentsOfOrder: await shipmentsOfOrder(q, pl, orders.map((o) => o.orderNumber)),
     comparison: compareWithOrders(pallets, orders.flatMap((o) => o.lines), { partial: Boolean(pl.partial) }),
     checkRound: round,
