@@ -3,7 +3,7 @@ import BalanceCard from '../components/BalanceCard.jsx';
 
 const MENU = [
   { to: '/new', title: 'New packing list', text: 'Start from the Shopify order numbers', roles: ['manager'] },
-  { to: '/build', title: 'Build pallets', text: 'Add products, partial cartons and photos', roles: ['assistant', 'manager'] },
+  { to: '/build', title: 'Build pallets', text: 'Pallets or loose cartons, with products and photos', roles: ['assistant', 'manager'] },
   { to: '/check', title: 'Check pallets', text: 'Confirm every line before it ships', roles: ['checker', 'manager'] },
   { to: '/final', title: 'Final review', text: 'Compare with Shopify, sign, print and send', roles: ['manager'] },
   { to: '/history', title: 'History', text: 'Every finished packing list, with photos', roles: ['manager', 'checker', 'assistant'] },

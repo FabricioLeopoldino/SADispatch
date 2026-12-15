@@ -17,6 +17,7 @@ export default function NewPackingList() {
   const [notes, setNotes] = useState('');
   const [shipTo, setShipTo] = useState({ ...EMPTY_ADDRESS, ...(prefill?.shipTo ?? {}) });
   const [partial, setPartial] = useState(Boolean(prefill));
+  const [unitType, setUnitType] = useState('pallet');
   const [error, setError] = useState('');
   const [openListId, setOpenListId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export default function NewPackingList() {
     try {
       const pl = await api.post('/api/packing-lists', {
         orderNumbers: orders.map((o) => o.orderNumber), orderPos: pos, poNumbers: [],
-        customerName: customerName.trim() || undefined, shipTo, partial, freightCarrier, shipDate, notes,
+        customerName: customerName.trim() || undefined, shipTo, partial, unitType, freightCarrier, shipDate, notes,
       });
       navigate(`/packing-lists/${pl.id}`);
     } catch (err) {
@@ -103,6 +104,13 @@ export default function NewPackingList() {
         </ul>
       )}
 
+      <div className="unit-choice">
+        <span id="new-unit-label">Shipping as</span>
+        <div className="segmented" role="radiogroup" aria-labelledby="new-unit-label">
+          <button type="button" aria-pressed={unitType === 'pallet'} onClick={() => setUnitType('pallet')}>Pallets</button>
+          <button type="button" aria-pressed={unitType === 'carton'} onClick={() => setUnitType('carton')}>Loose cartons</button>
+        </div>
+      </div>
       <label className="check-field">
         <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
         <span>Partial shipment — the rest of the order will be sent later</span>

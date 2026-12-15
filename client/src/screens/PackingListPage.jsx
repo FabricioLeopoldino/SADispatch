@@ -39,7 +39,7 @@ export default function PackingListPage({ user, archive = false }) {
       {pl.status !== 'completed' && !archive && can(user, ['manager']) && (
         <p className="pl-delete">
           <button className="button danger-quiet" onClick={async () => {
-            if (!window.confirm(`Delete this packing list for order ${pl.orderNumbers.map((o) => `#${o}`).join(', ')}? Its pallets and photos are removed.`)) return;
+            if (!window.confirm(`Delete this packing list for order ${pl.orderNumbers.map((o) => `#${o}`).join(', ')}? Everything packed and its photos are removed.`)) return;
             const done = await mutate(async () => { await api.del(`/api/packing-lists/${pl.id}`); return { deleted: true }; });
             if (done) navigate('/');
           }}>Delete this packing list</button>

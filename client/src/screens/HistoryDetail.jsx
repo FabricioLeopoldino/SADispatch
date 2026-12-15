@@ -1,3 +1,4 @@
+import { unitWords } from '../../../shared/calc.js';
 import PdfButton from '../components/PdfButton.jsx';
 import { api } from '../api.js';
 import { num, stamp, day, plural } from '../format.js';
@@ -12,7 +13,8 @@ const EVENT_TEXT = {
   order_removed: (e) => `Order #${e.data.orderNumber} removed by ${e.userName}`,
   check_rejected: (e) => `Sent back by ${e.userName}: ${e.data.errors.map((x) => x.comment).join('; ')}`,
   reassembly_started: (e) => `Fixes started by ${e.userName}`,
-  pallet_deleted: (e) => `Pallet ${e.data.position} deleted by ${e.userName}`,
+  pallet_deleted: (e) => `No. ${e.data.position} deleted by ${e.userName}`,
+  unit_type_changed: (e) => `Changed to ${e.data.unitType === 'carton' ? 'loose cartons' : 'pallets'} by ${e.userName}`,
   teams_sent: (e) => `Sent to Teams by ${e.userName}`,
   reopened: (e) => `Reopened by ${e.userName}: ${e.data.reason}`,
   export_downloaded: (e) => `Export downloaded by ${e.userName}`,
@@ -57,7 +59,7 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
         <div><dt>Orders</dt><dd>{pl.orderNumbers.map((o) => `#${o}`).join(', ')}</dd></div>
         <div><dt>PO</dt><dd>{pl.poNumbers.join(', ') || '—'}</dd></div>
         <div><dt>Carrier</dt><dd>{pl.freightCarrier || '—'}</dd></div>
-        {!pl.purgedAt && <div><dt>Total</dt><dd>{plural(pl.pallets.length, 'pallet')} · {plural(pl.totals.cartons, 'carton')} · {plural(pl.totals.units, 'unit')}</dd></div>}
+        {!pl.purgedAt && <div><dt>Total</dt><dd>{[plural(pl.pallets.length, unitWords(pl.unitType).lower), pl.unitType === 'carton' ? null : plural(pl.totals.cartons, 'carton'), plural(pl.totals.units, 'unit')].filter(Boolean).join(' · ')}</dd></div>}
       </dl>
 
       <SignatureLine label="Packed by" signature={pl.signatures.assembly} />
@@ -70,13 +72,13 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
         <>
           {pl.status === 'completed' && (
             <div className="actions">
-              <PdfButton url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`Pallet labels ${pl.orderNumbers.join("-")}.pdf`}>Pallet labels (PDF)</PdfButton>
+              <PdfButton url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`${unitWords(pl.unitType).one} labels ${pl.orderNumbers.join("-")}.pdf`}>{unitWords(pl.unitType).one} labels (PDF)</PdfButton>
               <PdfButton url={`/api/packing-lists/${pl.id}/pdf/general`} fileName={`Packing list ${pl.orderNumbers.join("-")}.pdf`}>Packing list (PDF)</PdfButton>
             </div>
           )}
           {pl.pallets.map((p) => (
             <section key={p.id} className="review-pallet">
-              <h3>Pallet {p.position} of {pl.pallets.length}</h3>
+              <h3>{unitWords(pl.unitType).one} {p.position} of {pl.pallets.length}</h3>
               <PalletTable pallet={p} compact />
               <PhotoCapture palletId={p.id} photos={p.photos} onChange={reload} readOnly />
             </section>

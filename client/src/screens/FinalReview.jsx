@@ -7,7 +7,7 @@ import SignatureLine from '../components/SignatureLine.jsx';
 import PdfButton from '../components/PdfButton.jsx';
 import AddressFields, { EMPTY_ADDRESS, hasAddress } from '../components/AddressFields.jsx';
 import Acknowledge, { EMPTY_ACK, ackReady } from '../components/Acknowledge.jsx';
-import { orderMismatches } from '../../../shared/calc.js';
+import { orderMismatches, unitWords } from '../../../shared/calc.js';
 
 export default function FinalReview({ pl, mutate }) {
   const [carrier, setCarrier] = useState(pl.freightCarrier ?? '');
@@ -16,6 +16,8 @@ export default function FinalReview({ pl, mutate }) {
   const done = pl.status === 'completed';
   const teamsSent = pl.events.filter((e) => e.type === 'teams_sent').at(-1);
   const [ack, setAck] = useState(EMPTY_ACK);
+  const w = unitWords(pl.unitType);
+  const innerCartons = pl.unitType === 'carton' ? null : plural(pl.totals.cartons, 'carton');
   const mismatchRows = orderMismatches(pl.comparison);
   const mismatches = mismatchRows.length;
   const toFollow = pl.comparison.reduce((s, c) => s + (c.status === 'partial' ? c.remaining : 0), 0);
@@ -32,7 +34,7 @@ export default function FinalReview({ pl, mutate }) {
         <div><dt>Customer</dt><dd>{pl.customerName}</dd></div>
         <div><dt>Orders</dt><dd>{pl.orderNumbers.map((o) => `#${o}`).join(', ')}</dd></div>
         <div><dt>PO</dt><dd>{pl.poNumbers.join(', ') || '—'}</dd></div>
-        <div><dt>Total</dt><dd>{plural(pl.pallets.length, 'pallet')} · {plural(pl.totals.cartons, 'carton')} · {plural(pl.totals.units, 'unit')}</dd></div>
+        <div><dt>Total</dt><dd>{[plural(pl.pallets.length, w.lower), innerCartons, plural(pl.totals.units, 'unit')].filter(Boolean).join(' · ')}</dd></div>
       </dl>
 
       <h2>Packed against the Shopify order</h2>
@@ -46,10 +48,10 @@ export default function FinalReview({ pl, mutate }) {
       {mismatches > 0 && <p className="notice warn">{mismatches === 1 ? '1 product does not' : `${mismatches} products do not`} match the order. Check before signing.</p>}
       <ComparisonTable rows={pl.comparison} />
 
-      <h2>Pallets</h2>
+      <h2>{w.many}</h2>
       {pl.pallets.map((p) => (
         <div key={p.id} className="review-pallet">
-          <h3>Pallet {p.position} of {pl.pallets.length}</h3>
+          <h3>{w.one} {p.position} of {pl.pallets.length}</h3>
           <PalletTable pallet={p} compact />
         </div>
       ))}
@@ -74,7 +76,7 @@ export default function FinalReview({ pl, mutate }) {
         </section>
       ) : (
         <div className="actions">
-          <PdfButton className="button primary" url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`Pallet labels ${pl.orderNumbers.join("-")}.pdf`}>Print pallet labels</PdfButton>
+          <PdfButton className="button primary" url={`/api/packing-lists/${pl.id}/pdf/pallets`} fileName={`${w.one} labels ${pl.orderNumbers.join("-")}.pdf`}>Print {w.lower} labels</PdfButton>
           <PdfButton className="button primary" url={`/api/packing-lists/${pl.id}/pdf/general`} fileName={`Packing list ${pl.orderNumbers.join("-")}.pdf`}>Print packing list</PdfButton>
           <button className="button" onClick={toTeams}>{teamsSent ? 'Send to Teams again' : 'Send to Teams'}</button>
           {teamsSent && <p className="muted">Sent to Teams by {teamsSent.userName} · {stamp(teamsSent.at)}</p>}

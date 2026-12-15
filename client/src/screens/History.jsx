@@ -1,3 +1,5 @@
+import { plural } from '../format.js';
+import { unitWords } from '../../../shared/calc.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, describeError } from '../api.js';
@@ -28,7 +30,7 @@ export default function History() {
             <Link className="card" to={`/history/${r.id}`}>
               <span className="card-title">{r.customerName}</span>
               <span>Orders {r.orderNumbers.map((o) => `#${o}`).join(', ')}{r.poNumbers.length ? ` · PO ${r.poNumbers.join(', ')}` : ''}</span>
-              <span className="muted">{day(r.completedAt)} · {r.palletCount} pallets{r.purged ? ' · archived' : ''}</span>
+              <span className="muted">{day(r.completedAt)} · {plural(r.palletCount, unitWords(r.unitType).lower)}{r.purged ? ' · archived' : ''}</span>
             </Link>
           </li>
         ))}

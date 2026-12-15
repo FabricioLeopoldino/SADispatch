@@ -1,3 +1,5 @@
+import { plural } from '../format.js';
+import { unitWords } from '../../../shared/calc.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, describeError } from '../api.js';
@@ -23,7 +25,7 @@ export default function Queue({ title, statuses, empty }) {
           <li key={r.id}>
             <Link className="card" to={`/packing-lists/${r.id}`}>
               <span className="card-title">{r.customerName}</span>
-              <span>Orders {r.orderNumbers.map((o) => `#${o}`).join(', ')} · {r.palletCount} pallets</span>
+              <span>Orders {r.orderNumbers.map((o) => `#${o}`).join(', ')} · {plural(r.palletCount, unitWords(r.unitType).lower)}</span>
               <span className="muted">{STATUS_LABEL[r.status]} · started {day(r.createdAt)}</span>
             </Link>
           </li>

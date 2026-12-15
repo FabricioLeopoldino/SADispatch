@@ -27,7 +27,7 @@ export default function Check({ pl, mutate }) {
       <SignatureLine label="Packed by" signature={pl.signatures.assembly} />
       {pl.pallets.map((p) => (
         <section key={p.id} className="check-pallet">
-          <PalletLabel position={p.position} count={pl.pallets.length} totals={p.totals} />
+          <PalletLabel position={p.position} count={pl.pallets.length} totals={p.totals} unitType={pl.unitType} />
           <PhotoCapture palletId={p.id} photos={p.photos} onChange={() => {}} readOnly />
           {p.items.map((item) => {
             const d = decisions[item.id];
@@ -44,7 +44,7 @@ export default function Check({ pl, mutate }) {
                 </div>
                 {d?.status === 'error' && (
                   <label className="field"><span>What is wrong?</span>
-                    <input value={d.comment} onChange={(e) => set(item.id, { comment: e.target.value })} placeholder="Only 19 cartons on the pallet" /></label>
+                    <input value={d.comment} onChange={(e) => set(item.id, { comment: e.target.value })} placeholder="Only 19 cartons here" /></label>
                 )}
               </fieldset>
             );
