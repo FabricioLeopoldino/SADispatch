@@ -283,3 +283,8 @@ html, body { overflow-x: hidden; }
 .pl-delete { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .pin-old { margin-left: .5rem; }
 .unit-choice { display: flex; align-items: center; gap: 1rem; margin: 0 0 1rem; font-weight: 700; }
+.confirm-box { border: 2px solid var(--red); background: var(--red-bg); border-radius: var(--radius); padding: .75rem 1rem; margin: .75rem 0; }
+.confirm-box p { font-weight: 700; color: var(--red); }
+.confirm-box .actions { display: flex; gap: .75rem; margin-top: .5rem; flex-wrap: wrap; }
+.pin-edit { display: inline-flex; gap: .5rem; align-items: center; }
+.pin-edit input { width: 7.5rem; font: inherit; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 8px; }
