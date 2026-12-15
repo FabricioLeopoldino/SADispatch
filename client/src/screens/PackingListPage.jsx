@@ -1,5 +1,6 @@
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import ConfirmButton from '../components/ConfirmButton.jsx';
 import { usePackingList } from '../usePackingList.js';
 import { STATUS_LABEL } from '../format.js';
 import FollowUp from './FollowUp.jsx';
@@ -37,13 +38,14 @@ export default function PackingListPage({ user, archive = false }) {
       {notice && <p className="notice" role="status">{notice}</p>}
       {body}
       {pl.status !== 'completed' && !archive && can(user, ['manager']) && (
-        <p className="pl-delete">
-          <button className="button danger-quiet" onClick={async () => {
-            if (!window.confirm(`Delete this packing list for order ${pl.orderNumbers.map((o) => `#${o}`).join(', ')}? Everything packed and its photos are removed.`)) return;
-            const done = await mutate(async () => { await api.del(`/api/packing-lists/${pl.id}`); return { deleted: true }; });
-            if (done) navigate('/');
-          }}>Delete this packing list</button>
-        </p>
+        <div className="pl-delete">
+          <ConfirmButton label="Delete this packing list"
+            message={`Delete this packing list for order ${pl.orderNumbers.map((o) => `#${o}`).join(', ')}? Everything packed and its photos are removed.`}
+            onConfirm={async () => {
+              const done = await mutate(async () => { await api.del(`/api/packing-lists/${pl.id}`); return { deleted: true }; });
+              if (done) navigate('/');
+            }} />
+        </div>
       )}
     </main>
   );

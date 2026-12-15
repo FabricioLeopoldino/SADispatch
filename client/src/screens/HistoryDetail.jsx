@@ -1,5 +1,6 @@
 import { unitWords } from '../../../shared/calc.js';
 import PdfButton from '../components/PdfButton.jsx';
+import ConfirmButton from '../components/ConfirmButton.jsx';
 import { api } from '../api.js';
 import { num, stamp, day, plural } from '../format.js';
 import PalletTable from '../components/PalletTable.jsx';
@@ -46,11 +47,7 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
     }, 'Export downloaded and verified');
   }
 
-  async function purge() {
-    const answer = window.prompt(`This removes the photos and details from the app (files in SharePoint stay). Type the order number ${pl.orderNumbers[0]} to confirm.`);
-    if (answer?.replace('#', '').trim() !== pl.orderNumbers[0]) return;
-    await mutate(() => api.del(`/api/packing-lists/${pl.id}/data`), 'Photos and details deleted');
-  }
+  const purge = () => mutate(() => api.del(`/api/packing-lists/${pl.id}/data`), 'Photos and details deleted');
 
   return (
     <div className="page">
@@ -90,7 +87,8 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
               {pl.exportedAt && <p className="muted">Last verified export: {stamp(pl.exportedAt)}</p>}
               <div className="actions">
                 <button className="button" onClick={exportZip}>Download export</button>
-                <button className="button danger-quiet" disabled={!pl.exportedAt} onClick={purge}>Delete photos and details</button>
+                <ConfirmButton label="Delete photos and details" disabled={!pl.exportedAt} onConfirm={purge} typeToConfirm={pl.orderNumbers[0]}
+                  message="This removes the photos and details from the app. The downloaded export keeps everything." />
               </div>
             </section>
           )}

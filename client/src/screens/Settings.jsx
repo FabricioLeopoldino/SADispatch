@@ -34,10 +34,13 @@ export default function Settings() {
     }
   }
 
-  async function resetPin(u) {
-    const pin = window.prompt(`New 6-digit PIN for ${u.name}`);
-    if (pin && /^\d{6}$/.test(pin)) await patch(u, { pin }, `PIN changed for ${u.name}`);
-    else if (pin) setMessage('PINs are exactly 6 digits');
+  // New PIN is typed in the row itself (browser pop-ups are blocked in some apps).
+  const [pinFor, setPinFor] = useState(null);
+  const [newPin, setNewPin] = useState('');
+  async function savePin(u) {
+    await patch(u, { pin: newPin }, `PIN changed for ${u.name}`);
+    setPinFor(null);
+    setNewPin('');
   }
 
   const valid = form.name.trim() && /^\d{6}$/.test(form.pin);
@@ -62,7 +65,14 @@ export default function Settings() {
               </td>
               <td className="row-actions">
                 {u.locked && <button className="button quiet" onClick={() => patch(u, { unlock: true }, `${u.name} unlocked`)}>Unlock</button>}
-                <button className="button quiet" onClick={() => resetPin(u)}>Change PIN</button>
+                {pinFor === u.id ? (
+                  <span className="pin-edit">
+                    <input aria-label={`New 6-digit PIN for ${u.name}`} inputMode="numeric" maxLength={6} value={newPin} autoFocus
+                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))} />
+                    <button className="button primary" disabled={!/^\d{6}$/.test(newPin)} onClick={() => savePin(u)}>Save PIN</button>
+                    <button className="button quiet" onClick={() => { setPinFor(null); setNewPin(''); }}>Cancel</button>
+                  </span>
+                ) : <button className="button quiet" onClick={() => { setPinFor(u.id); setNewPin(''); }}>Change PIN</button>}
                 <button className="button quiet" onClick={() => patch(u, { active: !u.active }, `${u.name} ${u.active ? 'deactivated' : 'reactivated'}`)}>
                   {u.active ? 'Deactivate' : 'Reactivate'}
                 </button>

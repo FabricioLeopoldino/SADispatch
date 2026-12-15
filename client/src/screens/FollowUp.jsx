@@ -7,6 +7,7 @@ import PalletTable from '../components/PalletTable.jsx';
 import PhotoCapture from '../components/PhotoCapture.jsx';
 import OrderModal from '../components/OrderModal.jsx';
 import OrderCheck from '../components/OrderCheck.jsx';
+import ConfirmButton from '../components/ConfirmButton.jsx';
 import Acknowledge, { EMPTY_ACK, ackReady } from '../components/Acknowledge.jsx';
 import { itemLines, palletTotals, grandTotals, compareWithOrders, orderMismatches, unitWords } from '../../../shared/calc.js';
 
@@ -59,10 +60,7 @@ export default function FollowUp({ pl, mutate, reload }) {
     setSelectedId(next.pallets.at(-1).id);
     return next;
   });
-  const deletePallet = (p) => {
-    if (!window.confirm(`Delete ${w.lower} ${p.position} and its photos?`)) return;
-    mutate((cur) => api.del(`/api/pallets/${p.id}?version=${cur.version}`));
-  };
+  const deletePallet = (p) => mutate((cur) => api.del(`/api/pallets/${p.id}?version=${cur.version}`));
   const saveItems = (palletId) => (items) => mutate((cur) => api.put(`/api/pallets/${palletId}/items`, { version: cur.version, items }));
   const submit = () => mutate((cur) => api.post(`/api/packing-lists/${id}/submit`, {
     version: cur.version, ...(mismatches.length ? { acknowledgement: { reason: ack.reason.trim() } } : {}),
@@ -103,7 +101,8 @@ export default function FollowUp({ pl, mutate, reload }) {
               onDraftChange={(items) => setLive(items ? { palletId: selected.id, items } : null)}
               onPendingChange={(v) => setPending((m) => ({ ...m, [selected.id]: v }))} />
             <PhotoCapture palletId={selected.id} photos={selected.photos} onChange={reload} />
-            <button className="button danger-quiet" onClick={() => deletePallet(selected)}>Delete {w.lower} {selected.position}</button>
+            <ConfirmButton key={`del-${selected.id}`} label={`Delete ${w.lower} ${selected.position}`}
+              message={`Delete ${w.lower} ${selected.position} and its photos?`} onConfirm={() => deletePallet(selected)} />
           </>
         ) : <p className="empty">No {w.lowerMany} yet. Tap “Add {w.lower}” to start the first one.</p>}
 
