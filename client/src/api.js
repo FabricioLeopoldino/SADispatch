@@ -61,6 +61,7 @@ export function describeError(err) {
     case 'checksum_mismatch': return 'The downloaded file does not match. Download it again.';
     case 'not_exported': return 'Download and verify the export first';
     case 'needs_acknowledgement': return 'This does not match the order. Tick the box and say why before signing.';
+    case 'duplicate': return 'Someone already has that name';
     case 'duplicate_product': return `${b.productName} is already on this pallet. Change its cartons instead of adding it again.`;
     case 'order_in_progress': return `Order #${b.orderNumber} already has a packing list in progress (${STATUS[b.status] ?? b.status}). Finish it or delete it first.`;
     case 'completed': return 'A completed packing list cannot be deleted';
