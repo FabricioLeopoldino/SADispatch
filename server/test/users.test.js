@@ -34,3 +34,20 @@ test('nome repetido é 409', async () => {
   const admin = await as('admin');
   expect((await admin.post('/api/users').send({ name: 'Jack', role: 'assistant', pin: '555555' })).status).toBe(409);
 });
+
+test('admin renomeia um usuário; nome repetido é 409; vazio é 400', async () => {
+  const { as, users } = await makeTestApp();
+  const admin = await as('admin');
+  const res = await admin.patch(`/api/users/${users.assistant.id}`).send({ name: '  Mari ' });
+  expect(res.status).toBe(200);
+  expect(res.body.name).toBe('Mari');
+  expect((await admin.get('/api/auth/users')).body.map((u) => u.name)).toContain('Mari');
+  expect((await admin.patch(`/api/users/${users.assistant.id}`).send({ name: 'Pamela' })).status).toBe(409);
+  expect((await admin.patch(`/api/users/${users.assistant.id}`).send({ name: '   ' })).status).toBe(400);
+});
+
+test('gerente não renomeia', async () => {
+  const { as, users } = await makeTestApp();
+  const manager = await as('manager');
+  expect((await manager.patch(`/api/users/${users.assistant.id}`).send({ name: 'Mari' })).status).toBe(403);
+});
