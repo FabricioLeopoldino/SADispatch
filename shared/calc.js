@@ -92,3 +92,16 @@ export function validateItem(item) {
   if (partials.some((u) => u >= item.unitsPerCarton)) errors.push('Partial carton must hold fewer units than a full carton');
   return errors;
 }
+
+// A packing list ships as pallets or as loose cartons; both work the same, only the words change.
+const UNIT_WORDS = {
+  pallet: { one: 'Pallet', many: 'Pallets', lower: 'pallet', lowerMany: 'pallets', upper: 'PALLET', upperMany: 'PALLETS' },
+  carton: { one: 'Carton', many: 'Cartons', lower: 'carton', lowerMany: 'cartons', upper: 'CARTON', upperMany: 'CARTONS' },
+};
+export const unitWords = (unitType) => UNIT_WORDS[unitType] ?? UNIT_WORDS.pallet;
+
+// "20 cartons · 240 units" for a pallet; for a loose carton the inner cartons only show when there is more than one.
+export function unitTotalsText(totals, unitType, num = String) {
+  if (unitType === 'carton' && totals.cartons <= 1) return `${num(totals.units)} units`;
+  return `${num(totals.cartons)} ${unitType === 'carton' ? 'inner cartons' : 'cartons'} · ${num(totals.units)} units`;
+}
