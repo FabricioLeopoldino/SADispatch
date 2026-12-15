@@ -1,3 +1,4 @@
+import { unitWords } from '../domain/calc.js';
 import { num } from '../pdf/layout.js';
 
 // Posts to a Teams channel through a Workflows "When a Teams webhook request is received" flow.
@@ -25,8 +26,9 @@ const when = (iso) => (iso ? new Intl.DateTimeFormat('en-AU', {
 const sig = (s) => (s ? `${s.name} · ${when(s.at)}` : '—');
 
 export function buildTeamsCard(pl, links = {}) {
+  const words = unitWords(pl.unitType);
   const actions = [
-    links.pallets && { type: 'Action.OpenUrl', title: 'Pallet labels (PDF)', url: links.pallets },
+    links.pallets && { type: 'Action.OpenUrl', title: `${words.one} labels (PDF)`, url: links.pallets },
     links.general && { type: 'Action.OpenUrl', title: 'Packing list (PDF)', url: links.general },
     links.photos && { type: 'Action.OpenUrl', title: 'Photos', url: links.photos },
     links.app && { type: 'Action.OpenUrl', title: 'Open in app', url: links.app },
@@ -43,7 +45,7 @@ export function buildTeamsCard(pl, links = {}) {
           { title: 'Orders', value: pl.orderNumbers.join(', ') },
           { title: 'PO', value: pl.poNumbers.join(', ') || '—' },
           { title: 'Carrier', value: pl.freightCarrier || '—' },
-          { title: 'Pallets', value: String(pl.pallets.length) },
+          { title: words.many, value: String(pl.pallets.length) },
           { title: 'Cartons', value: num(pl.totals.cartons) },
           { title: 'Units', value: num(pl.totals.units) },
         ],
