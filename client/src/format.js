@@ -10,7 +10,7 @@ export function stamp(iso) {
 }
 export const day = (iso) => stamp(iso).slice(0, 10);
 export const STATUS_LABEL = {
-  assembling: 'Building pallets', checking: 'Waiting for check', rejected: 'Sent back for fixes',
+  assembling: 'Packing', checking: 'Waiting for check', rejected: 'Sent back for fixes',
   final_review: 'Waiting for final review', completed: 'Completed',
 };
 export const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;

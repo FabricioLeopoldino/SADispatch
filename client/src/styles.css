@@ -282,3 +282,4 @@ html, body { overflow-x: hidden; }
 .saving-note { color: var(--muted); font-size: .9rem; }
 .pl-delete { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .pin-old { margin-left: .5rem; }
+.unit-choice { display: flex; align-items: center; gap: 1rem; margin: 0 0 1rem; font-weight: 700; }

@@ -36,7 +36,7 @@ export const api = {
 };
 
 // Human sentence for a server error, in the app's voice.
-const STATUS = { assembling: 'Building pallets', checking: 'Waiting for check', rejected: 'Sent back for fixes', final_review: 'Waiting for final review' };
+const STATUS = { assembling: 'Packing', checking: 'Waiting for check', rejected: 'Sent back for fixes', final_review: 'Waiting for final review' };
 
 export function describeError(err) {
   const b = err?.body ?? {};
