@@ -13,6 +13,7 @@ export const createPackingListSchema = z.object({
   customerName: text(120).optional(),
   shipTo: shipToSchema.optional(),
   partial: z.boolean().optional(),
+  unitType: z.enum(['pallet', 'carton']).optional(),
   freightCarrier: text(80).optional(),
   shipDate: z.iso.date().optional(),
   notes: text(2000).optional(),
