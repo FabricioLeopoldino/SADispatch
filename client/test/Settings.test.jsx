@@ -52,3 +52,21 @@ test('quem ainda tem PIN de 4 dígitos aparece marcado para trocar', async () =>
   const pam = screen.getByText('Pamela').closest('tr');
   expect(within(pam).queryByText(/Old 4-digit PIN/)).toBeNull();
 });
+
+test('renomear: campo na própria linha, já com o nome atual', async () => {
+  const calls = mockApi({
+    'GET /api/users': () => [200, users],
+    'PATCH /api/users/:id': (b) => [200, { ...users[0], name: b.name }],
+  });
+  render(<Settings />);
+  const row = (await screen.findByText('Jack')).closest('tr');
+  await userEvent.click(within(row).getByRole('button', { name: 'Rename' }));
+  const input = within(row).getByLabelText('New name for Jack');
+  expect(input).toHaveValue('Jack');
+  await userEvent.clear(input);
+  expect(within(row).getByRole('button', { name: 'Save name' })).toBeDisabled();
+  await userEvent.type(input, 'Mari');
+  await userEvent.click(within(row).getByRole('button', { name: 'Save name' }));
+  expect(calls.find((c) => c.method === 'PATCH').body).toEqual({ name: 'Mari' });
+  expect(await screen.findByText('Mari')).toBeInTheDocument();
+});
