@@ -36,6 +36,12 @@ export default function Settings() {
 
   // New PIN is typed in the row itself (browser pop-ups are blocked in some apps).
   const [pinFor, setPinFor] = useState(null);
+  const [renameFor, setRenameFor] = useState(null);
+  const [newName, setNewName] = useState('');
+  async function saveName(u) {
+    await patch(u, { name: newName.trim() }, `${u.name} is now called ${newName.trim()}`);
+    setRenameFor(null);
+  }
   const [newPin, setNewPin] = useState('');
   async function savePin(u) {
     await patch(u, { pin: newPin }, `PIN changed for ${u.name}`);
@@ -53,7 +59,15 @@ export default function Settings() {
         <tbody>
           {users.map((u) => (
             <tr key={u.id} className={u.active ? '' : 'inactive'}>
-              <td>{u.name}</td>
+              <td>
+                {renameFor === u.id ? (
+                  <span className="pin-edit">
+                    <input aria-label={`New name for ${u.name}`} value={newName} maxLength={60} autoFocus onChange={(e) => setNewName(e.target.value)} />
+                    <button className="button primary" disabled={!newName.trim() || newName.trim() === u.name} onClick={() => saveName(u)}>Save name</button>
+                    <button className="button quiet" onClick={() => setRenameFor(null)}>Cancel</button>
+                  </span>
+                ) : u.name}
+              </td>
               <td>
                 <select aria-label={`Role for ${u.name}`} value={u.role} onChange={(e) => patch(u, { role: e.target.value }, `${u.name} is now ${roleName[e.target.value]}`)}>
                   {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -73,6 +87,7 @@ export default function Settings() {
                     <button className="button quiet" onClick={() => { setPinFor(null); setNewPin(''); }}>Cancel</button>
                   </span>
                 ) : <button className="button quiet" onClick={() => { setPinFor(u.id); setNewPin(''); }}>Change PIN</button>}
+                {renameFor !== u.id && <button className="button quiet" onClick={() => { setRenameFor(u.id); setNewName(u.name); }}>Rename</button>}
                 <button className="button quiet" onClick={() => patch(u, { active: !u.active }, `${u.name} ${u.active ? 'deactivated' : 'reactivated'}`)}>
                   {u.active ? 'Deactivate' : 'Reactivate'}
                 </button>
