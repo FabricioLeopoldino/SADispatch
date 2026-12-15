@@ -1,4 +1,5 @@
 import { num } from '../format.js';
+import { unitWords } from '../../../shared/calc.js';
 
 // Visual check of what the pallets hold against what the order still needs, product by product.
 function verdict(r) {
@@ -23,7 +24,8 @@ export function mismatchSentence(rows) {
     .filter(Boolean).join(' and ');
 }
 
-export default function OrderCheck({ rows }) {
+export default function OrderCheck({ rows, unitType = 'pallet' }) {
+  const w = unitWords(unitType);
   const { bad, toFollow } = summarize(rows);
   const needed = rows.reduce((s, r) => s + (r.toSend ?? r.ordered), 0);
   const packed = rows.reduce((s, r) => s + r.packed, 0);
@@ -34,7 +36,7 @@ export default function OrderCheck({ rows }) {
           {bad.length === 0 ? 'Everything matches the order'
             : `${bad.length === 1 ? '1 product does not' : `${bad.length} products do not`} match the order — ${mismatchSentence(rows)}`}
         </p>
-        <p className="order-check-totals">Order needs {num(needed)} units · pallets hold {num(packed)}{toFollow > 0 && ` · ${num(toFollow)} to follow later`}</p>
+        <p className="order-check-totals">Order needs {num(needed)} units · {w.lowerMany} hold {num(packed)}{toFollow > 0 && ` · ${num(toFollow)} to follow later`}</p>
       </div>
       <ul className="order-check-list">
         {rows.map((r) => {
@@ -50,7 +52,7 @@ export default function OrderCheck({ rows }) {
               <div className="order-check-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
               <dl className="order-check-nums">
                 <div><dt>Needed</dt><dd>{num(need)}</dd></div>
-                <div><dt>On pallets</dt><dd>{num(r.packed)}</dd></div>
+                <div><dt>On {w.lowerMany}</dt><dd>{num(r.packed)}</dd></div>
                 <div><dt>{r.packed > need ? 'Too many' : 'Missing'}</dt><dd>{num(Math.abs(need - r.packed))}</dd></div>
               </dl>
             </li>
