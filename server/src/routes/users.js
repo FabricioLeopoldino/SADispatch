@@ -7,6 +7,7 @@ import { HttpError } from '../http.js';
 const ROLES = ['assistant', 'checker', 'manager', 'admin'];
 const createSchema = z.object({ name: z.string().trim().min(1).max(60), role: z.enum(ROLES), pin: z.string().regex(NEW_PIN_RE) });
 const patchSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
   role: z.enum(ROLES).optional(),
   pin: z.string().regex(NEW_PIN_RE).optional(),
   active: z.boolean().optional(),
@@ -41,6 +42,7 @@ export function userRoutes({ db, clock }) {
     if (req.user.role !== 'admin' && !onlyUnlock) throw new HttpError(403, 'forbidden');
     const { rows: found } = await db.query('select * from users where id = $1', [req.params.id]);
     if (!found[0]) throw new HttpError(404, 'not_found');
+    if (body.name) await db.query('update users set name = $2 where id = $1', [req.params.id, body.name]);
     if (body.role) await db.query('update users set role = $2 where id = $1', [req.params.id, body.role]);
     if (body.pin) await db.query('update users set pin_hash = $2, pin_length = $3 where id = $1', [req.params.id, await hashPin(body.pin), body.pin.length]);
     if (body.active !== undefined) {
