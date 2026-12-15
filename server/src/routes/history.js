@@ -15,7 +15,7 @@ export function historyRoutes({ db }) {
     const { q, from, to } = querySchema.parse(req.query);
     const term = q ? q.replace(/^#/, '') : null;
     const { rows } = await db.query(
-      `select p.id, p.customer_name, p.po_numbers, p.completed_at, p.purged_at, p.exported_at,
+      `select p.id, p.customer_name, p.po_numbers, p.completed_at, p.purged_at, p.exported_at, p.unit_type,
               coalesce((select array_agg(order_number order by order_number) from order_snapshots s where s.packing_list_id = p.id), p.archived_orders) as order_numbers,
               coalesce(p.archived_pallet_count, (select count(*)::int from pallets x where x.packing_list_id = p.id)) as pallet_count
          from packing_lists p
@@ -30,7 +30,7 @@ export function historyRoutes({ db }) {
         order by p.completed_at desc limit 300`, [term, from ?? null, to ?? null]);
     res.json(rows.map((p) => ({
       id: p.id, customerName: p.customer_name, orderNumbers: p.order_numbers ?? [], poNumbers: p.po_numbers,
-      completedAt: p.completed_at, palletCount: p.pallet_count, purged: Boolean(p.purged_at), exported: Boolean(p.exported_at),
+      completedAt: p.completed_at, palletCount: p.pallet_count, unitType: p.unit_type, purged: Boolean(p.purged_at), exported: Boolean(p.exported_at),
     })));
   });
 

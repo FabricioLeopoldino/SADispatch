@@ -59,10 +59,10 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
     const now = clock.now();
     const id = await db.tx(async (t) => {
       const { rows } = await t.query(
-        `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by, partial)
-         values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+        `insert into packing_lists (status, customer_name, ship_to, po_numbers, order_pos, freight_carrier, ship_date, notes, created_by, partial, unit_type)
+         values ('assembling', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
         [body.customerName || orders[0].company || '', body.shipTo ?? orders[0].shipTo ?? {}, pos.poNumbers, pos.orderPos, body.freightCarrier ?? '',
-          body.shipDate ?? null, body.notes ?? '', req.user.id, body.partial ?? false]);
+          body.shipDate ?? null, body.notes ?? '', req.user.id, body.partial ?? false, body.unitType ?? 'pallet']);
       for (const o of orders) await saveSnapshot(t, rows[0].id, o);
       await addEvent(t, rows[0].id, 'created', req.user.id, { at: now });
       return rows[0].id;
@@ -74,7 +74,7 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
     const status = req.query.status;
     if (status && !STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
     const { rows } = await db.query(
-      `select p.id, p.status, p.customer_name, p.po_numbers, p.created_at, p.version,
+      `select p.id, p.status, p.customer_name, p.po_numbers, p.created_at, p.version, p.unit_type,
               coalesce((select array_agg(order_number order by created_at, order_number) from order_snapshots s where s.packing_list_id = p.id), '{}') as order_numbers,
               (select count(*)::int from pallets x where x.packing_list_id = p.id) as pallet_count
          from packing_lists p
@@ -82,7 +82,7 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
         order by p.created_at desc limit 200`, [status ?? null]);
     res.json(rows.map((p) => ({
       id: p.id, status: p.status, customerName: p.customer_name, poNumbers: p.po_numbers,
-      orderNumbers: p.order_numbers, palletCount: p.pallet_count, version: p.version, createdAt: p.created_at,
+      orderNumbers: p.order_numbers, palletCount: p.pallet_count, unitType: p.unit_type, version: p.version, createdAt: p.created_at,
     })));
   });
 

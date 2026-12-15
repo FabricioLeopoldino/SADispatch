@@ -47,6 +47,18 @@ export function palletRoutes({ db, clock, storage }) {
     res.json(await loadPackingList(db, req.params.id));
   });
 
+  // Pallets or loose cartons: whoever packs decides, while the packing list is still being built.
+  r.put('/packing-lists/:id/unit-type', assemblers, async (req, res) => {
+    const { version, unitType } = versionSchema.extend({ unitType: z.enum(['pallet', 'carton']) }).parse(req.body);
+    await db.tx(async (t) => {
+      await startEditing(t, req.params.id, req.user, clock);
+      await bumpVersion(t, req.params.id, version);
+      await t.query('update packing_lists set unit_type = $2 where id = $1', [req.params.id, unitType]);
+      await addEvent(t, req.params.id, 'unit_type_changed', req.user.id, { at: clock.now(), unitType });
+    });
+    res.json(await loadPackingList(db, req.params.id));
+  });
+
   r.delete('/pallets/:palletId', assemblers, async (req, res) => {
     const version = Number(req.query.version);
     if (!Number.isInteger(version)) throw new HttpError(400, 'invalid_input');
