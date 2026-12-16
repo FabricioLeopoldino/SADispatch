@@ -41,7 +41,7 @@ test('admin renomeia um usuário; nome repetido é 409; vazio é 400', async () 
   const res = await admin.patch(`/api/users/${users.assistant.id}`).send({ name: '  Mari ' });
   expect(res.status).toBe(200);
   expect(res.body.name).toBe('Mari');
-  expect((await admin.get('/api/auth/users')).body.map((u) => u.name)).toContain('Mari');
+  expect((await admin.get('/api/users')).body.map((u) => u.name)).toContain('Mari');
   expect((await admin.patch(`/api/users/${users.assistant.id}`).send({ name: 'Pamela' })).status).toBe(409);
   expect((await admin.patch(`/api/users/${users.assistant.id}`).send({ name: '   ' })).status).toBe(400);
 });
