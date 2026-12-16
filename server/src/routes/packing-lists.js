@@ -136,17 +136,28 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
     res.json(await loadPackingList(db, req.params.id));
   });
 
-  // Throws away a packing list that was never finished (for example one created by mistake). Completed ones stay.
+  // Throws away a packing list. Unfinished ones (created by mistake): the manager can. Completed ones (tests, mistakes)
+  // leave the history only through the admin, and only after a verified export, so a copy always exists.
   r.delete('/:id', requireRole('manager'), async (req, res) => {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new HttpError(404, 'not_found');
-    const keys = (await db.query(
-      'select f.storage_key from photos f join pallets p on p.id = f.pallet_id where p.packing_list_id = $1', [req.params.id])).rows;
+    const found = (await db.query('select status, exported_at, documents from packing_lists where id = $1', [req.params.id])).rows[0];
+    if (!found) throw new HttpError(404, 'not_found');
+    if (found.status === 'completed') {
+      if (req.user.role !== 'admin') throw new HttpError(403, 'admin_only');
+      if (!found.exported_at) throw new HttpError(409, 'not_exported');
+    }
+    const keys = [
+      ...(await db.query(
+        'select f.storage_key from photos f join pallets p on p.id = f.pallet_id where p.packing_list_id = $1', [req.params.id])).rows.map((k) => k.storage_key),
+      ...Object.values(found.documents ?? {}).map((d) => d?.key).filter(Boolean),
+    ];
     await db.tx(async (t) => {
-      const status = await getStatus(t, req.params.id);
-      if (status === 'completed') throw new HttpError(409, 'completed');
+      await getStatus(t, req.params.id);
       await t.query('delete from packing_lists where id = $1', [req.params.id]);
     });
-    for (const k of keys) await storage?.remove(k.storage_key).catch(() => {});
+    console.warn(`packing list ${req.params.id} (${found.status}) deleted by ${req.user.name}`);
+    // Files kept in SharePoint stay there; copies kept in the app's own storage are removed with the list.
+    if (storage && (found.status !== 'completed' || storage.kind)) for (const k of keys) await storage.remove(k).catch(() => {});
     res.status(204).end();
   });
 
