@@ -1,6 +1,7 @@
 import { unitWords } from '../../../shared/calc.js';
 import PdfButton from '../components/PdfButton.jsx';
 import ConfirmButton from '../components/ConfirmButton.jsx';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { num, stamp, day, plural } from '../format.js';
 import PalletTable from '../components/PalletTable.jsx';
@@ -48,6 +49,12 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
   }
 
   const purge = () => mutate(() => api.del(`/api/packing-lists/${pl.id}/data`), 'Photos and details deleted');
+  const navigate = useNavigate();
+  // Tests and mistakes can leave the history completely, but only after a verified export (admin only).
+  const removeFromHistory = async () => {
+    const done = await mutate(async () => { await api.del(`/api/packing-lists/${pl.id}`); return { removed: true }; });
+    if (done) navigate('/history');
+  };
 
   return (
     <div className="page">
@@ -99,6 +106,17 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
       <ol className="timeline">
         {timeline.map((e, i) => <li key={i}><span className="muted">{stamp(e.at)}</span> {EVENT_TEXT[e.type](e)}</li>)}
       </ol>
+
+      {user?.role === 'admin' && (
+        <section className="pl-delete">
+          <h2>Remove from history</h2>
+          <p className="muted">For tests or packing lists made by mistake. Everything about it leaves the app, including what it counted as sent for the order.
+            {!pl.exportedAt && ' Download and check the export first.'}</p>
+          <ConfirmButton label="Remove from history" confirmLabel="Yes, remove" disabled={!pl.exportedAt} onConfirm={removeFromHistory}
+            typeToConfirm={pl.orderNumbers[0]}
+            message="This removes the packing list from the app for good. Only the downloaded export keeps a copy." />
+        </section>
+      )}
     </div>
   );
 }
