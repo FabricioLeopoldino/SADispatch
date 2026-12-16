@@ -4,15 +4,10 @@ import { verifyLogin, PIN_RE } from '../auth/pin.js';
 import { COOKIE, createSession, cookieOptions, requireUser } from '../auth/session.js';
 import { HttpError } from '../http.js';
 
-const loginSchema = z.object({ userId: z.uuid(), pin: z.string().regex(PIN_RE) });
+const loginSchema = z.object({ name: z.string().trim().min(1).max(60), pin: z.string().regex(PIN_RE) });
 
 export function authRoutes({ db, clock }) {
   const r = Router();
-
-  r.get('/users', async (_req, res) => {
-    const { rows } = await db.query('select id, name, pin_length from users where active order by name');
-    res.json(rows.map((u) => ({ id: u.id, name: u.name, pinLength: u.pin_length })));
-  });
 
   r.post('/login', async (req, res) => {
     const parsed = loginSchema.safeParse(req.body);
