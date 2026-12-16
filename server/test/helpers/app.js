@@ -21,7 +21,7 @@ export async function makeTestApp(extra = {}) {
   const pins = { admin: '1111', manager: '2222', assistant: '3333', checker: '4444' };
   async function as(role) {
     const agent = request.agent(app);
-    const res = await agent.post('/api/auth/login').send({ userId: users[role].id, pin: pins[role] });
+    const res = await agent.post('/api/auth/login').send({ name: users[role].name, pin: pins[role] });
     if (res.status !== 200) throw new Error(`login failed for ${role}: ${res.status}`);
     return agent;
   }
