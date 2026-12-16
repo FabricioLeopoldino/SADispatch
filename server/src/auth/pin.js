@@ -17,11 +17,20 @@ export async function createUser(db, { name, role, pin }) {
   return rows[0];
 }
 
+// Compared against when the name is unknown, so a wrong name takes as long as a wrong PIN.
+const DUMMY_HASH = bcrypt.hashSync('000000', COST);
+const INVALID = { ok: false, status: 401, body: { error: 'invalid_login' } };
+
+// Login by typed name + PIN. A wrong name and a wrong PIN get the same answer, so the screen gives nothing away.
 // Returns { ok: true, user } | { ok: false, status, body }.
-export async function verifyLogin(db, { userId, pin, now }) {
-  const { rows } = await db.query('select * from users where id = $1', [userId]);
-  const user = rows[0];
-  if (!user || !user.active) return { ok: false, status: 401, body: { error: 'invalid_pin', attemptsLeft: 0 } };
+export async function verifyLogin(db, { name, pin, now }) {
+  const { rows } = await db.query(
+    'select * from users where active and lower(trim(name)) = lower($1) order by (name = $1) desc', [String(name ?? '').trim()]);
+  const user = rows.length === 1 || (rows[0] && rows[0].name === String(name).trim()) ? rows[0] : null;
+  if (!user) {
+    await bcrypt.compare(pin, DUMMY_HASH);
+    return INVALID;
+  }
   if (user.locked_until && new Date(user.locked_until) > now) {
     return { ok: false, status: 423, body: { error: 'locked', until: new Date(user.locked_until).toISOString() } };
   }
@@ -36,5 +45,5 @@ export async function verifyLogin(db, { userId, pin, now }) {
     return { ok: false, status: 423, body: { error: 'locked', until: until.toISOString() } };
   }
   await db.query('update users set failed_attempts = $2, locked_until = null where id = $1', [user.id, attempts]);
-  return { ok: false, status: 401, body: { error: 'invalid_pin', attemptsLeft: MAX_ATTEMPTS - attempts } };
+  return INVALID;
 }
