@@ -12,6 +12,7 @@ import { finalRoutes } from './routes/final.js';
 import { historyRoutes } from './routes/history.js';
 import { balanceRoutes } from './routes/balances.js';
 import { exportRoutes } from './routes/export.js';
+import { dispatchRoutes } from './routes/dispatch.js';
 import { orderRoutes } from './routes/orders.js';
 import { networkGuard } from './network.js';
 
@@ -57,6 +58,7 @@ export function createApp(deps = {}) {
     app.use('/api/balances', balanceRoutes(ctx));
     app.use('/api/orders', orderRoutes(ctx));
     app.use('/api', palletRoutes(ctx));
+    app.use('/api', dispatchRoutes(ctx));
   }
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
