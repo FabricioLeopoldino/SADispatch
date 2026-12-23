@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
-import { makeFinalReview } from '../helpers/flow.js';
+import { makeFinalReview, finishDispatch } from '../helpers/flow.js';
 import { grandTotals } from '../../src/domain/calc.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -9,6 +9,7 @@ async function completed() {
   const t = await makeFinalReview();
   const cur = await t.get(t.pl.id);
   await t.manager.post(`/api/packing-lists/${t.pl.id}/sign-final`).send({ version: cur.version });
+  await finishDispatch(t, t.pl.id);
   t.download = async () => {
     const res = await t.manager.get(`/api/packing-lists/${t.pl.id}/export`).buffer(true).parse((r, cb) => {
       const chunks = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -28,7 +29,8 @@ test('ZIP tem manifest com cada arquivo e os sha256 batem', async () => {
   const manifest = JSON.parse(zip.readAsText('manifest.json'));
   const paths = manifest.map((m) => m.path);
   expect(paths).toEqual(expect.arrayContaining(['data.json', 'pallets.pdf', 'general.pdf']));
-  expect(paths.filter((p) => p.startsWith('photos/'))).toHaveLength(6);
+  expect(paths.filter((p) => p.startsWith('photos/pallet-'))).toHaveLength(6);
+  expect(paths.filter((p) => p.startsWith('photos/final-'))).toEqual(['photos/final-1.jpg', 'photos/final-2.jpg']);
   for (const m of manifest) {
     const buf = zip.readFile(m.path);
     expect(buf.length).toBe(m.bytes);
