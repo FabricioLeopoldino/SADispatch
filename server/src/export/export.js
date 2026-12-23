@@ -21,6 +21,15 @@ export async function buildExport(pl, storage) {
       photoIndex.push({ path, palletPosition: pallet.position, photoId: photo.id, sha256: photo.sha256 });
     }
   }
+  let k = 0;
+  for (const photo of pl.dispatchPhotos ?? []) {
+    k += 1;
+    const buf = await storage.get(photo.storageKey);
+    if (sha256(buf) !== photo.sha256) throw new Error(`Photo ${photo.id} does not match its checksum`);
+    const path = `photos/final-${k}.${EXT[photo.contentType] ?? 'jpg'}`;
+    files.push({ path, buf });
+    photoIndex.push({ path, finalReview: true, photoId: photo.id, sha256: photo.sha256 });
+  }
   files.push({ path: 'pallets.pdf', buf: await renderPalletsPdf(pl) });
   files.push({ path: 'general.pdf', buf: await renderGeneralPdf(pl) });
   const data = { exportFormat: 1, ...pl, photoFiles: photoIndex };
