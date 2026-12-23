@@ -4,13 +4,13 @@ import { shrinkPhoto } from '../shrinkPhoto.js';
 
 export const MAX_PHOTOS = 5;
 
-async function uploadWithRetry(palletId, file, attempts, delay) {
+async function uploadWithRetry(url, file, attempts, delay) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
     try {
       const form = new FormData();
       form.append('photo', file);
-      const res = await fetch(`/api/pallets/${palletId}/photos`, { method: 'POST', body: form, credentials: 'include' });
+      const res = await fetch(url, { method: 'POST', body: form, credentials: 'include' });
       if (res.ok) return res.json();
       const body = await res.json().catch(() => ({}));
       throw new ApiError(res.status, body); // server said no: retrying will not help
@@ -23,7 +23,12 @@ async function uploadWithRetry(palletId, file, attempts, delay) {
   throw lastErr;
 }
 
-export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 800, readOnly = false }) {
+// Pallet photos by default; the Final review passes its own addresses and a limit of 2.
+export default function PhotoCapture({
+  palletId, photos, onChange, retryDelay = 800, readOnly = false,
+  uploadUrl = `/api/pallets/${palletId}/photos`, photoUrl = (id) => `/api/photos/${id}/file`, deleteUrl = (id) => `/api/photos/${id}`,
+  max = MAX_PHOTOS, counter = `${photos.length} of ${MAX_PHOTOS} photos (2 recommended)`, label = 'Pallet photos', alt = 'Pallet',
+}) {
   const [status, setStatus] = useState('');
   const [failed, setFailed] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +39,7 @@ export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 
     setFailed(null);
     setStatus('Uploading photo…');
     try {
-      await uploadWithRetry(palletId, await shrinkPhoto(file), 3, retryDelay);
+      await uploadWithRetry(uploadUrl, await shrinkPhoto(file), 3, retryDelay);
       setStatus('Photo saved');
       onChange();
     } catch (err) {
@@ -47,7 +52,7 @@ export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 
 
   async function remove(id) {
     try {
-      await api.del(`/api/photos/${id}`);
+      await api.del(deleteUrl(id));
       onChange();
     } catch (err) {
       setStatus(describeError(err));
@@ -55,18 +60,18 @@ export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 
   }
 
   return (
-    <section className="photos" aria-label="Pallet photos">
-      <p className={photos.length === 0 ? 'warn-text' : 'muted'}>{photos.length} of {MAX_PHOTOS} photos (2 recommended)</p>
+    <section className="photos" aria-label={label}>
+      <p className={photos.length === 0 ? 'warn-text' : 'muted'}>{counter}</p>
       <div className="thumbs">
         {photos.map((p) => (
           <figure key={p.id} className="thumb">
             <button className="thumb-button" onClick={() => setZoom(p.id)} aria-label="Enlarge photo">
-              <img src={`/api/photos/${p.id}/file`} alt="Pallet" loading="lazy" />
+              <img src={photoUrl(p.id)} alt={alt} loading="lazy" />
             </button>
             {!readOnly && <button className="thumb-remove" onClick={() => remove(p.id)} aria-label="Remove photo">×</button>}
           </figure>
         ))}
-        {!readOnly && photos.length < MAX_PHOTOS && (
+        {!readOnly && photos.length < max && (
           <label className={`thumb add-photo ${busy ? 'busy' : ''}`}>
             <span>{busy ? 'Sending…' : 'Add photo'}</span>
             <input type="file" accept="image/*" capture="environment" aria-label="Take or choose a photo" disabled={busy}
@@ -78,7 +83,7 @@ export default function PhotoCapture({ palletId, photos, onChange, retryDelay = 
       {failed && <button className="button" onClick={() => send(failed)}>Retry upload</button>}
       {zoom && (
         <div className="modal-backdrop" onClick={() => setZoom(null)}>
-          <img className="photo-zoom" src={`/api/photos/${zoom}/file`} alt="Pallet, enlarged" />
+          <img className="photo-zoom" src={photoUrl(zoom)} alt={`${alt}, enlarged`} />
         </div>
       )}
     </section>
