@@ -2,11 +2,12 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import ConfirmButton from '../components/ConfirmButton.jsx';
 import { usePackingList } from '../usePackingList.js';
-import { STATUS_LABEL } from '../format.js';
+import { STATUS_LABEL, statusLabel } from '../format.js';
 import FollowUp from './FollowUp.jsx';
 import Check from './Check.jsx';
 import FinalReview from './FinalReview.jsx';
 import HistoryDetail from './HistoryDetail.jsx';
+import DispatchReview from '../components/DispatchReview.jsx';
 import ShipmentsOfOrder from '../components/ShipmentsOfOrder.jsx';
 
 const can = (user, roles) => user.role === 'admin' || roles.includes(user.role);
@@ -20,7 +21,8 @@ export default function PackingListPage({ user, archive = false }) {
 
   const props = { pl, mutate, reload, user };
   let body;
-  if (archive || (pl.status === 'completed' && !can(user, ['manager']))) body = <HistoryDetail {...props} />;
+  if (!archive && pl.dispatchPending && !can(user, ['manager']) && can(user, ['checker'])) body = <div className="page"><DispatchReview {...props} /></div>;
+  else if (archive || (pl.status === 'completed' && !can(user, ['manager']))) body = <HistoryDetail {...props} />;
   else if (['assembling', 'rejected'].includes(pl.status) && can(user, ['assistant', 'manager'])) body = <FollowUp {...props} />;
   else if (pl.status === 'checking' && can(user, ['checker', 'manager'])) body = <Check key={pl.checkRound} {...props} />;
   else if (['final_review', 'completed'].includes(pl.status) && can(user, ['manager'])) body = <FinalReview {...props} />;
@@ -31,7 +33,7 @@ export default function PackingListPage({ user, archive = false }) {
       <header className="pl-head">
         <div>
           <h1>{pl.customerName}</h1>
-          <p className="muted">Orders {pl.orderNumbers.map((o) => `#${o}`).join(', ')} · {STATUS_LABEL[pl.status]}{pl.partial ? ' · Partial shipment' : ''}</p>
+          <p className="muted">Orders {pl.orderNumbers.map((o) => `#${o}`).join(', ')} · {statusLabel(pl)}{pl.partial ? ' · Partial shipment' : ''}</p>
           <ShipmentsOfOrder shipments={pl.shipmentsOfOrder} />
         </div>
       </header>

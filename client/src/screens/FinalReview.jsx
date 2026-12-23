@@ -7,9 +7,10 @@ import SignatureLine from '../components/SignatureLine.jsx';
 import PdfButton from '../components/PdfButton.jsx';
 import AddressFields, { EMPTY_ADDRESS, hasAddress } from '../components/AddressFields.jsx';
 import Acknowledge, { EMPTY_ACK, ackReady } from '../components/Acknowledge.jsx';
+import DispatchReview from '../components/DispatchReview.jsx';
 import { orderMismatches, unitWords } from '../../../shared/calc.js';
 
-export default function FinalReview({ pl, mutate }) {
+export default function FinalReview({ pl, mutate, reload }) {
   const [carrier, setCarrier] = useState(pl.freightCarrier ?? '');
   const [shipTo, setShipTo] = useState({ ...EMPTY_ADDRESS, ...(pl.shipTo ?? {}) });
   const missing = [!carrier.trim() && 'Freight carrier', !hasAddress(shipTo) && 'delivery address'].filter(Boolean);
@@ -82,6 +83,7 @@ export default function FinalReview({ pl, mutate }) {
           {teamsSent && <p className="muted">Sent to Teams by {teamsSent.userName} · {stamp(teamsSent.at)}</p>}
         </div>
       )}
+      {done && <DispatchReview pl={pl} mutate={mutate} reload={reload} />}
     </div>
   );
 }

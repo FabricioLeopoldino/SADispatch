@@ -3,7 +3,7 @@ import { unitWords } from '../../../shared/calc.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, describeError } from '../api.js';
-import { day, STATUS_LABEL } from '../format.js';
+import { day, statusLabel } from '../format.js';
 
 // Lists packing lists waiting at one step.
 export default function Queue({ title, statuses, empty }) {
@@ -26,7 +26,7 @@ export default function Queue({ title, statuses, empty }) {
             <Link className="card" to={`/packing-lists/${r.id}`}>
               <span className="card-title">{r.customerName}</span>
               <span>Orders {r.orderNumbers.map((o) => `#${o}`).join(', ')} · {plural(r.palletCount, unitWords(r.unitType).lower)}</span>
-              <span className="muted">{STATUS_LABEL[r.status]} · started {day(r.createdAt)}</span>
+              <span className="muted">{statusLabel(r)} · started {day(r.createdAt)}</span>
             </Link>
           </li>
         ))}

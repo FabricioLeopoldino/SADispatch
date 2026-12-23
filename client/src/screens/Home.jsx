@@ -5,7 +5,8 @@ const MENU = [
   { to: '/new', title: 'New packing list', text: 'Start from the Shopify order numbers', roles: ['manager'] },
   { to: '/build', title: 'Build pallets', text: 'Pallets or loose cartons, with products and photos', roles: ['assistant', 'manager'] },
   { to: '/check', title: 'Check pallets', text: 'Confirm every line before it ships', roles: ['checker', 'manager'] },
-  { to: '/final', title: 'Final review', text: 'Compare with Shopify, sign, print and send', roles: ['manager'] },
+  { to: '/final', title: 'Review', text: 'Compare with Shopify, sign, print and send', roles: ['manager'] },
+  { to: '/dispatch', title: 'Final review', text: 'Two photos once it is wrapped and labelled, then sign', roles: ['checker', 'manager'] },
   { to: '/history', title: 'History', text: 'Every finished packing list, with photos', roles: ['manager', 'checker', 'assistant'] },
   { to: '/settings', title: 'Settings', text: 'People, PINs and roles', roles: ['admin'] },
 ];

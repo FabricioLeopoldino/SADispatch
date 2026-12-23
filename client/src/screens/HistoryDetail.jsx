@@ -7,6 +7,7 @@ import { num, stamp, day, plural } from '../format.js';
 import PalletTable from '../components/PalletTable.jsx';
 import PhotoCapture from '../components/PhotoCapture.jsx';
 import SignatureLine from '../components/SignatureLine.jsx';
+import DispatchReview from '../components/DispatchReview.jsx';
 
 const EVENT_TEXT = {
   created: (e) => `Created by ${e.userName}`,
@@ -87,7 +88,8 @@ export default function HistoryDetail({ pl, user, mutate, reload }) {
               <PhotoCapture palletId={p.id} photos={p.photos} onChange={reload} readOnly />
             </section>
           ))}
-          {canManage && pl.status === 'completed' && (
+          {pl.status === 'completed' && !pl.dispatchPending && <DispatchReview pl={pl} mutate={async () => {}} reload={reload} />}
+          {canManage && pl.status === 'completed' && !pl.dispatchPending && (
             <section className="archive">
               <h2>Archive</h2>
               <p className="muted">Download everything (PDFs, photos, data) and check the file. Deleting from the app is optional and only possible after a verified download.</p>
