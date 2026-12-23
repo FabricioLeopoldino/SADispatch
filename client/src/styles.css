@@ -96,7 +96,7 @@ a { color: var(--moss); }
 .issues { color: var(--amber); font-weight: 700; padding-left: 1.25rem; }
 
 /* Login */
-.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 3rem 1.25rem; }
+.login { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 3rem 1.25rem; }
 .login-logo { height: 64px; margin-bottom: 2.5rem; }
 .login section { width: 100%; max-width: 640px; text-align: center; }
 .name-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
@@ -292,3 +292,6 @@ html, body { overflow-x: hidden; }
 .login-name input { font-size: 1.25rem; padding: .75rem 1rem; }
 .login-pin-label { font-weight: 600; margin: 0 0 .5rem; }
 .login-submit { display: block; width: 100%; max-width: 360px; margin: 1.25rem auto 0; font-size: 1.15rem; padding: .9rem; }
+/* Taps on the iPad: no double-tap zoom when a PIN repeats a digit (2-2-2…), no page bounce on the sign-in screen. */
+button, a, input, label, .key { touch-action: manipulation; }
+.login { overscroll-behavior: none; }
