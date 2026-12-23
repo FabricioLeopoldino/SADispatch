@@ -65,7 +65,7 @@ test('reopen por assistant → 403; por manager volta para assembling e invalida
   const res = await t.manager.post(`/api/packing-lists/${t.pl.id}/reopen`).send({ reason: 'Customer changed PO' });
   expect(res.status).toBe(200);
   expect(res.body.status).toBe('assembling');
-  expect(res.body.signatures).toEqual({ assembly: null, check: null, final: null });
+  expect(res.body.signatures).toEqual({ assembly: null, check: null, dispatch: null, final: null });
 });
 
 test('reopen sem motivo → 400', async () => {

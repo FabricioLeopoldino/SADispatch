@@ -1,9 +1,10 @@
-import { makeFinalReview } from '../helpers/flow.js';
+import { makeFinalReview, finishDispatch } from '../helpers/flow.js';
 
 async function completed() {
   const t = await makeFinalReview();
   const cur = await t.get(t.pl.id);
   await t.manager.post(`/api/packing-lists/${t.pl.id}/sign-final`).send({ version: cur.version });
+  await finishDispatch(t, t.pl.id);
   return t;
 }
 
