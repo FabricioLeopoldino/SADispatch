@@ -36,7 +36,7 @@ export const api = {
 };
 
 // Human sentence for a server error, in the app's voice.
-const STATUS = { assembling: 'Packing', checking: 'Waiting for check', rejected: 'Sent back for fixes', final_review: 'Waiting for final review' };
+const STATUS = { assembling: 'Packing', checking: 'Waiting for check', rejected: 'Sent back for fixes', final_review: 'Waiting for review' };
 
 export function describeError(err) {
   const b = err?.body ?? {};
@@ -50,6 +50,11 @@ export function describeError(err) {
     case 'empty_pallets': return `Pallet ${b.pallets.join(', ')} has no products`;
     case 'no_pallets': return 'Add at least one pallet';
     case 'photo_limit': return 'This pallet already has 5 photos';
+    case 'dispatch_photo_limit': return 'The final review already has 2 photos. Remove one to take it again.';
+    case 'missing_dispatch_photos': return `Take ${b.needed - b.have} more photo${b.needed - b.have === 1 ? '' : 's'} before signing`;
+    case 'not_dispatched': return 'Finish the final review (2 photos) first';
+    case 'already_dispatched': return 'The final review is already signed';
+    case 'not_reviewed': return 'Sign the review first';
     case 'invalid_photo_type': return 'Photos must be JPEG, PNG or HEIC';
     case 'separation_rule': return 'You built these pallets, so someone else has to check them';
     case 'incomplete': return `${b.remaining} line(s) still need a check`;

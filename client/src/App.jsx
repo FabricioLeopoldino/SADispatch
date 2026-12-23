@@ -19,7 +19,8 @@ export function AppRoutes({ user }) {
       <Route path="/new" element={allow(['manager'], <NewPackingList />)} />
       <Route path="/build" element={allow(['assistant', 'manager'], <Queue title="Build pallets" statuses={['assembling', 'rejected']} empty="Nothing to build. New packing lists appear here once the manager creates them." />)} />
       <Route path="/check" element={allow(['checker', 'manager'], <Queue title="Check pallets" statuses={['checking']} empty="Nothing waiting for a check." />)} />
-      <Route path="/final" element={allow(['manager'], <Queue title="Final review" statuses={['final_review']} empty="Nothing waiting for final review." />)} />
+      <Route path="/final" element={allow(['manager'], <Queue title="Review" statuses={['final_review']} empty="Nothing waiting for review." />)} />
+      <Route path="/dispatch" element={allow(['checker', 'manager'], <Queue title="Final review" statuses={['dispatch']} empty="Nothing waiting for the final photos." />)} />
       <Route path="/packing-lists/:id" element={<PackingListPage user={user} />} />
       <Route path="/history" element={<History />} />
       <Route path="/history/:id" element={<PackingListPage user={user} archive />} />
