@@ -11,7 +11,7 @@ import { bumpVersion, requireStatus, addEvent, loadPackingList } from '../db/pac
 import { folderName } from '../integrations/storage.js';
 
 export const MAX_PHOTOS = 5;
-const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif' };
+export const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif' };
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
 const assemblers = requireRole('assistant', 'manager');
 
@@ -179,7 +179,7 @@ export function palletRoutes({ db, clock, storage }) {
   return r;
 }
 
-async function ensureFolder(db, id) {
+export async function ensureFolder(db, id) {
   const { rows } = await db.query('select storage_folder, customer_name, created_at from packing_lists where id = $1', [id]);
   if (rows[0].storage_folder) return rows[0].storage_folder;
   const orders = (await db.query('select order_number from order_snapshots where packing_list_id = $1 order by order_number', [id])).rows;

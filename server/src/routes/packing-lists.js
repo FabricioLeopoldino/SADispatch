@@ -72,16 +72,19 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
 
   r.get('/', requireUser, async (req, res) => {
     const status = req.query.status;
-    if (status && !STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
+    if (status && status !== 'dispatch' && !STATUSES.includes(status)) throw new HttpError(400, 'invalid_status');
+    // 'dispatch' = reviewed and printed, waiting for the Final review photos.
     const { rows } = await db.query(
-      `select p.id, p.status, p.customer_name, p.po_numbers, p.created_at, p.version, p.unit_type,
+      `select p.id, p.status, p.customer_name, p.po_numbers, p.created_at, p.version, p.unit_type, p.dispatched_at,
               coalesce((select array_agg(order_number order by created_at, order_number) from order_snapshots s where s.packing_list_id = p.id), '{}') as order_numbers,
               (select count(*)::int from pallets x where x.packing_list_id = p.id) as pallet_count
          from packing_lists p
-        where ($1::text is null or p.status = $1)
+        where ($1::text is null or p.status = $1 or ($1 = 'dispatch' and p.status = 'completed'))
+          and ($1::text is distinct from 'dispatch' or p.dispatched_at is null)
+          and ($1::text is distinct from 'completed' or p.dispatched_at is not null)
         order by p.created_at desc limit 200`, [status ?? null]);
     res.json(rows.map((p) => ({
-      id: p.id, status: p.status, customerName: p.customer_name, poNumbers: p.po_numbers,
+      id: p.id, status: p.status, stage: p.status === 'completed' && !p.dispatched_at ? 'dispatch' : p.status, customerName: p.customer_name, poNumbers: p.po_numbers,
       orderNumbers: p.order_numbers, palletCount: p.pallet_count, unitType: p.unit_type, version: p.version, createdAt: p.created_at,
     })));
   });
@@ -149,6 +152,7 @@ export function packingListRoutes({ db, shopify, clock, storage }) {
     const keys = [
       ...(await db.query(
         'select f.storage_key from photos f join pallets p on p.id = f.pallet_id where p.packing_list_id = $1', [req.params.id])).rows.map((k) => k.storage_key),
+      ...(await db.query('select storage_key from dispatch_photos where packing_list_id = $1', [req.params.id])).rows.map((k) => k.storage_key),
       ...Object.values(found.documents ?? {}).map((d) => d?.key).filter(Boolean),
     ];
     await db.tx(async (t) => {

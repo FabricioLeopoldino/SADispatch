@@ -19,7 +19,7 @@ export function historyRoutes({ db }) {
               coalesce((select array_agg(order_number order by order_number) from order_snapshots s where s.packing_list_id = p.id), p.archived_orders) as order_numbers,
               coalesce(p.archived_pallet_count, (select count(*)::int from pallets x where x.packing_list_id = p.id)) as pallet_count
          from packing_lists p
-        where p.status = 'completed'
+        where p.status = 'completed' and p.dispatched_at is not null
           and ($1::text is null
                or p.customer_name ilike '%' || $1 || '%'
                or $1 = any(p.po_numbers)

@@ -90,10 +90,14 @@ export function finalRoutes({ db, clock, storage, teams, appUrl }) {
   r.post('/:id/reopen', requireRole('manager'), async (req, res) => {
     const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body);
     guard(await loadPackingList(db, req.params.id), 'reopen', req.user);
+    // The final photos showed the shipment before it was reopened, so they no longer apply.
+    let removed = [];
     await db.tx(async (t) => {
-      await t.query("update packing_lists set status = 'assembling', completed_at = null, version = version + 1 where id = $1", [req.params.id]);
+      await t.query("update packing_lists set status = 'assembling', completed_at = null, dispatched_at = null, dispatch_notes = null, version = version + 1 where id = $1", [req.params.id]);
+      removed = (await t.query('delete from dispatch_photos where packing_list_id = $1 returning storage_key', [req.params.id])).rows;
       await addEvent(t, req.params.id, 'reopened', req.user.id, { at: clock.now(), reason });
     });
+    for (const f of removed) await storage?.remove(f.storage_key).catch(() => {});
     res.json(await loadPackingList(db, req.params.id));
   });
 

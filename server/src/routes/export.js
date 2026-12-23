@@ -13,6 +13,7 @@ export function exportRoutes({ db, clock, storage }) {
   async function completedPl(id) {
     const pl = await loadPackingList(db, id);
     if (pl.status !== 'completed') throw new HttpError(409, 'not_completed');
+    if (pl.dispatchPending) throw new HttpError(409, 'not_dispatched');
     if (pl.purgedAt) throw new HttpError(409, 'already_purged');
     return pl;
   }
@@ -57,10 +58,11 @@ export function exportRoutes({ db, clock, storage }) {
       await t.query('delete from pallets where packing_list_id = $1', [pl.id]);
       await t.query('delete from line_checks where packing_list_id = $1', [pl.id]);
       await t.query('delete from order_snapshots where packing_list_id = $1', [pl.id]);
+      await t.query('delete from dispatch_photos where packing_list_id = $1', [pl.id]);
       await addEvent(t, pl.id, 'purged', req.user.id, { at: clock.now(), totals: pl.totals });
     });
     if (storage?.kind === 'db') {
-      for (const photo of pl.pallets.flatMap((p) => p.photos)) await storage.remove(photo.storageKey).catch(() => {});
+      for (const photo of [...pl.pallets.flatMap((p) => p.photos), ...pl.dispatchPhotos]) await storage.remove(photo.storageKey).catch(() => {});
     }
     res.json(await loadPackingList(db, req.params.id));
   });
