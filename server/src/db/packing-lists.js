@@ -172,6 +172,7 @@ export async function loadPackingList(q, id) {
   };
 
   const checkRows = (await q.query('select * from line_checks where packing_list_id = $1', [id])).rows;
+  const dispatchPhotoRows = (await q.query('select * from dispatch_photos where packing_list_id = $1 order by created_at', [id])).rows;
   const round = events.filter((e) => e.type === 'submitted_for_check').length;
 
   return {
@@ -192,6 +193,12 @@ export async function loadPackingList(q, id) {
     createdAt: iso(pl.created_at),
     exportedAt: iso(pl.exported_at),
     purgedAt: iso(pl.purged_at),
+    dispatchedAt: iso(pl.dispatched_at),
+    dispatchPending: pl.status === 'completed' && !pl.dispatched_at,
+    dispatchNotes: pl.dispatch_notes ?? '',
+    dispatchPhotos: dispatchPhotoRows.map((f) => ({
+      id: f.id, webUrl: f.web_url, storageKey: f.storage_key, sha256: f.sha256, bytes: f.bytes, contentType: f.content_type,
+    })),
     orders,
     pallets,
     totals: grandTotals(pallets),
@@ -208,6 +215,7 @@ export async function loadPackingList(q, id) {
       assembly: valid(lastOf('signed_assembly')),
       check: valid(lastOf('signed_check')),
       final: valid(lastOf('signed_final')),
+      dispatch: valid(lastOf('signed_dispatch')),
     },
   };
 }
