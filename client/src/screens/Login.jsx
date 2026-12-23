@@ -30,7 +30,16 @@ export default function Login({ onLogin }) {
     }
   }
 
+  // On the iPad the on-screen keyboard covers the keypad. Closing it once, on purpose, keeps the page from jumping.
+  function closeKeyboard() {
+    if (document.activeElement instanceof HTMLInputElement) {
+      document.activeElement.blur();
+      window.scrollTo(0, 0);
+    }
+  }
+
   function press(k) {
+    closeKeyboard();
     if (busy) return;
     setMessage('');
     if (k === 'clear') return setPin('');
@@ -46,7 +55,8 @@ export default function Login({ onLogin }) {
         <label className="login-name">
           <span>Your name</span>
           <input value={name} onChange={(e) => { setName(e.target.value); setMessage(''); }}
-            autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} maxLength={60} />
+            autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} maxLength={60}
+            enterKeyHint="next" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); closeKeyboard(); } }} />
         </label>
         <p className="login-pin-label">Your PIN</p>
         <div className="pin-dots" data-testid="pin-dots" data-filled={pin.length} aria-label={`${pin.length} digits entered`}>
