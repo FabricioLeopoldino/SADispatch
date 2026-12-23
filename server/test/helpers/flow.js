@@ -86,3 +86,14 @@ export async function makeFinalReview(extra) {
   await t.action('approve-check');
   return t;
 }
+
+// Final review: 2 photos of the wrapped, labelled shipment, then the dispatch signature.
+export async function finishDispatch(t, id) {
+  for (const seed of ['final-a', 'final-b']) {
+    await t.checker.post(`/api/packing-lists/${id}/dispatch-photos`).attach('photo', jpeg(seed), { filename: `${seed}.jpg`, contentType: 'image/jpeg' });
+  }
+  const pl = (await t.manager.get(`/api/packing-lists/${id}`)).body;
+  const res = await t.checker.post(`/api/packing-lists/${id}/sign-dispatch`).send({ version: pl.version });
+  if (res.status !== 200) throw new Error(`dispatch failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}

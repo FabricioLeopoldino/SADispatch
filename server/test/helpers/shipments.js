@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeTestApp } from './app.js';
-import { jpeg } from './flow.js';
+import { jpeg, finishDispatch } from './flow.js';
 import { createFakeShopify } from '../../src/integrations/shopify.js';
 import { createLocalStorage } from '../../src/integrations/storage.js';
 
@@ -48,5 +48,7 @@ export async function shipAndComplete(t, units, { reason, ...body } = {}) {
   pl = await get();
   await t.checker.post(`/api/packing-lists/${id}/approve-check`).send({ version: pl.version });
   pl = await get();
-  return t.manager.post(`/api/packing-lists/${id}/sign-final`).send({ version: pl.version, acknowledgement });
+  const signed = await t.manager.post(`/api/packing-lists/${id}/sign-final`).send({ version: pl.version, acknowledgement });
+  if (signed.status === 200) await finishDispatch(t, id);
+  return signed;
 }
