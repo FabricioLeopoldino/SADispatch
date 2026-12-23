@@ -26,3 +26,20 @@ test('admin vê Settings', () => {
   renderAs('admin');
   expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
 });
+
+test('Final review virou Review; a nova Final review (fotos) aparece para manager e checker', () => {
+  renderAs('manager');
+  expect(screen.getByRole('link', { name: /^Review ?Compare with Shopify/ })).toHaveAttribute('href', '/final');
+  expect(screen.getByRole('link', { name: /^Final review ?Two photos/ })).toHaveAttribute('href', '/dispatch');
+});
+
+test('checker vê a Final review mas não o Review', () => {
+  renderAs('checker');
+  expect(screen.getByRole('link', { name: /^Final review/ })).toHaveAttribute('href', '/dispatch');
+  expect(screen.queryByRole('link', { name: /^Review/ })).toBeNull();
+});
+
+test('assistant não vê a Final review', () => {
+  renderAs('assistant');
+  expect(screen.queryByRole('link', { name: /Final review/ })).toBeNull();
+});
